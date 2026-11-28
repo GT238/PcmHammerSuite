@@ -55,6 +55,7 @@ Developed and tested on Windows. On Linux (Pop!_OS 24.04) it builds, the tests p
 - **Hex view** with go-to, search, the table that covers a byte, and a list of every difference from another BIN.
 - Patches from the XDF, and segment swap between BINs with an operating-system mismatch warning.
 - **Save As** corrects the P01/P59 checksums and checks the result with PCM Hammer's own validator. In the suite, a valid file can be sent to the Flash tab.
+- **Check tune** checks the tune as it would be saved: a sound image of the right OS, with only calibration changed (P01/P59), and which tables changed. It gives pass, needs review or fail. The same checks run from the command line as `tunecheck`, see [docs/TUNECHECK.md](docs/TUNECHECK.md).
 - A **log map** of where a logged drive went on a table, and a **VE wizard** that suggests corrections from a log (leaving out cold-engine, fuel-cut, moving-throttle and unsteady samples). In the suite there are also ready-made logging profiles and a live trace of the cell the engine is in.
 - Trouble codes in the BIN with descriptions and search.
 - **Your own definitions.** **Save as my definition** keeps the tables on screen as a plain, unprotected XDF in the XDF library, named for the BIN's operating system, so the next BIN with that OS opens with them. **Edit definition...** (right-click a table, or the Definition... button) changes where a table's values are, their size, scaling and headings, with a live preview from the open BIN; **New table...** adds one the XDF lacks. Headings can be read from the BIN itself.
