@@ -44,24 +44,19 @@
     <ProjectReference Include="..\..\extern\PcmHammer\Apps\UI\Avalonia\PCMLoggerAvalonia\PCMLoggerAvalonia.csproj" />
   </ItemGroup>
 
-  <!-- Credits tab: PcmSuite's own page, plus PCM Hammer's credits page taken straight from the submodule
-       (Apps/UI/Shared/credits.html is the up-to-date copy shared by its other front ends). -->
+  <!-- Credits tab: PcmSuite's own page, the Tuner's (which ships with the Tuner module), and PCM Hammer's credits page taken straight from
+       the submodule (Apps/UI/Shared/credits.html is the up-to-date copy shared by its other front ends). -->
   <ItemGroup>
     <Content Include="Credits\PcmSuite-credits.html" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\extern\PcmHammer\Apps\UI\Shared\credits.html" Link="Credits\PcmHammer-credits.html"
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- Help tab: PcmSuite's own pages, plus PCM Hammer's help page taken straight from the submodule. -->
+  <!-- Help tab: PcmSuite's own welcome page, plus PCM Hammer's help page taken straight from the submodule. The Tuner's manual comes with the Tuner. -->
   <ItemGroup>
     <Content Include="Help\*.html" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\extern\PcmHammer\Apps\UI\Shared\help.html" Link="Help\PcmHammer-help.html"
              CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-
-  <!-- Logging profiles for tuning tasks (PCM Hammer's .LogProfile format), offered from the Tune tab. -->
-  <ItemGroup>
-    <Content Include="Profiles\*.LogProfile" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- Tuning code ported from LS-Studio. -->

@@ -96,7 +96,7 @@ public partial class MainWindow : Window
         this.HelpHost.Content = this.helpView;
         this.LogsHost.Content = new LogsView("PcmSuite");
         this.AboutHost.Content = new AboutView("PcmSuite");
-        this.CreditsHost.Content = new CreditsView();
+        this.CreditsHost.Content = new CreditsView("PcmSuite-credits.html", "PcmTuner-credits.html", "PcmHammer-credits.html");
 
         // "?" in the Tuner: open the Help tab at the right topic and section.
         this.tune.HelpRequested += topic =>
