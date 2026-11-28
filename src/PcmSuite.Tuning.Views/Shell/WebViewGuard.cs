@@ -7,7 +7,7 @@ namespace PcmSuite;
 /// while it was still loading, and that error closes the whole program. It happens whenever a page loads, so it is not a crash worth
 /// reporting: this lets that one error pass without writing a crash log, and the program carries on. Every other error is left alone.
 /// </summary>
-internal static class WebViewGuard
+public static class WebViewGuard
 {
     public static void Install(string appName)
     {

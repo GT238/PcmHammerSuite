@@ -92,7 +92,7 @@ public partial class MainWindow : Window
 
         this.tuneView = new Tune.TuneView { DataContext = this.tune };
         this.TuneHost.Content = this.tuneView;
-        this.helpView = new HelpView();
+        this.helpView = new HelpView(SuiteHelp.Topics(), SuiteHelp.Tasks());
         this.HelpHost.Content = this.helpView;
         this.LogsHost.Content = new LogsView("PcmSuite");
         this.AboutHost.Content = new AboutView("PcmSuite");

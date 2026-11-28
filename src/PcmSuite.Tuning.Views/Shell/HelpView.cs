@@ -8,54 +8,20 @@ using PcmSuite.Tune;
 
 namespace PcmSuite;
 
+/// <summary>One topic of the Help tab: a key to refer to it, its title in the list, and the HTML file in the Help folder.</summary>
+public sealed record HelpTopic(string Key, string Title, string File);
+
+/// <summary>One line in the "How do I...?" list or the search results: what to do, a little detail, and the topic and section that answer it.</summary>
+public sealed record HelpTask(string Title, string Detail, string Topic, string? Anchor);
+
 /// <summary>
-/// The Help tab: a topic list over one web view. The suite and Tuner pages are PcmSuite's own; the third is PCM Hammer's help
-/// page, taken straight from the PcmHammer source tree at build time (so it follows the submodule).
+/// The Help tab: a topic list over one web view, with a search box and a "How do I...?" list. The program that hosts it says which
+/// topics and tasks it has: the standalone Tuner shows its own manual, the suite adds its welcome page and PCM Hammer's help.
 /// </summary>
 public sealed class HelpView : UserControl
 {
-    // PCM Hammer's page is only present in the full suite; the standalone Tuner leaves it (and the questions about it) out.
-    private static readonly bool HasHammerHelp = File.Exists(Path.Combine(AppContext.BaseDirectory, "Help", "PcmHammer-help.html"));
-
-    private static readonly (string Key, string Title, string File)[] Topics = new (string Key, string Title, string File)[]
-    {
-        ("welcome", "Welcome to PcmSuite", "Welcome.html"),
-        ("hammer", "Flash and Logger (PCM Hammer's help)", "PcmHammer-help.html"),
-        ("tuner", "The Tuner (manual)", "Tuner.html"),
-    }.Where(t => t.Key != "hammer" || HasHammerHelp).ToArray();
-
-    /// <summary>One line in the "How do I...?" list or the search results.</summary>
-    private sealed record Entry(string Title, string Detail, string Topic, string? Anchor);
-
-    // Common tasks, each leading to the section that answers it.
-    private static readonly Entry[] Tasks = new Entry[]
-    {
-        new("Start a new project from a read or a BIN", "Make a vehicle folder for reads, tunes, logs and notes", "tuner", "projects"),
-        new("Open a BIN and get its XDF", "How the matching XDF is found", "tuner", "opening"),
-        new("Fix \"No XDF found\" or a protected XDF", "Why some XDF files cannot be read", "tuner", "problems"),
-        new("Edit a table", "Select cells, type values, nudge, fill, scale, interpolate, smooth", "tuner", "grid"),
-        new("Undo or redo a change", "Undo, redo and the history list", "tuner", "undo"),
-        new("See what I have changed compared with stock", "Compare with the base BIN", "tuner", "compare"),
-        new("Keep reference BINs (factory files and others) in one place and compare with them quickly", "The Reference BINs folder and Compare with: a matching BIN", "tuner", "reference"),
-        new("See which tables another tune changed, and copy them into mine", "The compare workbench", "tuner", "workbench"),
-        new("Look at the BIN byte by byte", "The hex view: go to an address, search, see differences", "tuner", "hex"),
-        new("See where a logged drive went on a table", "The log map", "tuner", "log-map"),
-        new("Save my tune and fix the checksums", "Save As, the validity check and Send to Flash", "tuner", "saving"),
-        new("Keep a record of every edit", "The change log", "tuner", "records"),
-        new("Write notes about a table", "Notes, pins and tags", "tuner", "meta"),
-        new("Get VE table corrections from a log", "The VE wizard", "tuner", "ve-wizard"),
-        new("Choose what to log for tuning", "Ready-made logging profiles", "tuner", "profiles"),
-        new("Record a drive with the Logger", "A typical session, step by step", "welcome", "workflow"),
-        new("Watch which cell the engine is in", "Live trace", "tuner", "live"),
-        new("Use a patch or swap segments", "Patches and segment swap", "tuner", "patches"),
-        new("Open files by dragging them in", "Drag and drop and the command line", "tuner", "drop"),
-        new("See the keyboard shortcuts", "Grid keys", "tuner", "keys"),
-        new("Read or write the PCM", "PCM Hammer's basic operations", "hammer", "basics"),
-        new("Find out which adapters and PCMs are supported", "PCM Hammer's supported devices", "hammer", "devices"),
-        new("Get the kernel files", "Why they are not included", "welcome", "kernels"),
-        new("Understand why only one tab can use the adapter", "One adapter at a time", "welcome", "adapter"),
-        new("Check what to do before flashing", "A safety checklist", "welcome", "safety"),
-    }.Where(e => e.Topic != "hammer" || HasHammerHelp).ToArray();
+    private readonly IReadOnlyList<HelpTopic> topics;
+    private readonly IReadOnlyList<HelpTask> tasks;
 
     private readonly ComboBox picker = new() { HorizontalAlignment = HorizontalAlignment.Stretch, MinWidth = 260 };
     private readonly TextBox search = new()
@@ -67,34 +33,46 @@ public sealed class HelpView : UserControl
     private readonly Expander quick = new() { Header = "How do I...?", IsExpanded = false, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly ListBox list = new() { MaxHeight = 280 };
     private readonly HelpSearch index = new();
-    private IReadOnlyList<Entry> shown = Tasks;
+    private IReadOnlyList<HelpTask> shown;
     private readonly HtmlPageView page = new();
     private bool showing;
-    private string currentKey = "welcome";
+    private string currentKey;
     private string? currentAnchor;
 
-    public HelpView()
+    /// <param name="topics">The pages to offer, the first one shown to begin with. At least one.</param>
+    /// <param name="tasks">The "How do I...?" lines; each names one of the topics.</param>
+    public HelpView(IReadOnlyList<HelpTopic> topics, IReadOnlyList<HelpTask> tasks)
     {
-        foreach ((string _, string title, string _) in Topics)
+        if (topics.Count == 0)
         {
-            this.picker.Items.Add(title);
+            throw new ArgumentException("The help view needs at least one topic.", nameof(topics));
+        }
+
+        this.topics = topics;
+        this.tasks = tasks;
+        this.shown = tasks;
+        this.currentKey = topics[0].Key;
+
+        foreach (HelpTopic topic in this.topics)
+        {
+            this.picker.Items.Add(topic.Title);
         }
 
         this.picker.SelectionChanged += (_, _) =>
         {
             if (!this.showing && this.picker.SelectedIndex >= 0)
             {
-                this.Render(Topics[this.picker.SelectedIndex].Key, null);
+                this.Render(this.topics[this.picker.SelectedIndex].Key, null);
             }
         };
 
         // The search covers every page; it is built once, from the same files the pages show.
-        foreach ((string key, string title, string file) in Topics)
+        foreach (HelpTopic topic in this.topics)
         {
-            this.index.AddPage(key, title, Read(Path.Combine(AppContext.BaseDirectory, "Help", file)));
+            this.index.AddPage(topic.Key, topic.Title, Read(Path.Combine(AppContext.BaseDirectory, "Help", topic.File)));
         }
 
-        this.list.ItemTemplate = new FuncDataTemplate<Entry>((entry, _) =>
+        this.list.ItemTemplate = new FuncDataTemplate<HelpTask>((entry, _) =>
             entry == null
                 ? null
                 : new StackPanel
@@ -106,10 +84,10 @@ public sealed class HelpView : UserControl
                         new TextBlock { Text = entry.Detail, Opacity = 0.7, FontSize = 12, TextWrapping = TextWrapping.Wrap, IsVisible = entry.Detail.Length > 0 },
                     },
                 });
-        this.list.ItemsSource = Tasks;
+        this.list.ItemsSource = this.tasks;
         this.list.SelectionChanged += (_, _) =>
         {
-            if (this.list.SelectedItem is Entry entry && entry.Topic.Length > 0)
+            if (this.list.SelectedItem is HelpTask entry && entry.Topic.Length > 0)
             {
                 this.Open(entry);
             }
@@ -145,10 +123,10 @@ public sealed class HelpView : UserControl
         layout.Children.Add(this.page);
         this.Content = layout;
 
-        this.Show("welcome", null);
+        this.Show(this.topics[0].Key, null);
     }
 
-    private void Open(Entry entry)
+    private void Open(HelpTask entry)
     {
         this.Show(entry.Topic, entry.Anchor);
         this.list.SelectedItem = null;   // so the same line can be picked again
@@ -161,7 +139,7 @@ public sealed class HelpView : UserControl
         string query = this.search.Text?.Trim() ?? string.Empty;
         if (query.Length == 0)
         {
-            this.shown = Tasks;
+            this.shown = this.tasks;
             this.quick.Header = "How do I...?";
         }
         else
@@ -169,12 +147,12 @@ public sealed class HelpView : UserControl
             IReadOnlyList<HelpHit> hits = this.index.Search(query);
             if (hits.Count == 0)
             {
-                this.shown = new[] { new Entry($"Nothing found for \"{query}\"", "Try other words, or pick a topic above.", string.Empty, null) };
+                this.shown = new[] { new HelpTask($"Nothing found for \"{query}\"", "Try other words, or pick a topic above.", string.Empty, null) };
                 this.quick.Header = "No results";
             }
             else
             {
-                this.shown = hits.Select(h => new Entry(h.Section.Title, h.Section.TopicTitle + ": " + h.Snippet, h.Section.Topic, h.Section.Anchor)).ToList();
+                this.shown = hits.Select(h => new HelpTask(h.Section.Title, h.Section.TopicTitle + ": " + h.Snippet, h.Section.Topic, h.Section.Anchor)).ToList();
                 this.quick.Header = $"Results ({hits.Count}) - press Enter for the first";
             }
 
@@ -184,10 +162,10 @@ public sealed class HelpView : UserControl
         this.list.ItemsSource = this.shown;
     }
 
-    /// <summary>Show a topic ("welcome", "tuner" or "hammer"), scrolled to an anchor in it when one is given.</summary>
+    /// <summary>Show a topic by its key (the first one when there is no such topic), scrolled to an anchor in it when one is given.</summary>
     public void Show(string topic, string? anchor)
     {
-        int index = Array.FindIndex(Topics, t => t.Key == topic);
+        int index = this.topics.ToList().FindIndex(t => t.Key == topic);
         if (index < 0)
         {
             index = 0;
@@ -196,7 +174,7 @@ public sealed class HelpView : UserControl
         this.showing = true;
         this.picker.SelectedIndex = index;
         this.showing = false;
-        this.Render(Topics[index].Key, anchor);
+        this.Render(this.topics[index].Key, anchor);
     }
 
     /// <summary>Show the current topic again from its start (called when the Help tab is opened).</summary>
@@ -206,7 +184,7 @@ public sealed class HelpView : UserControl
     {
         this.currentKey = key;
         this.currentAnchor = anchor;
-        string file = Topics.First(t => t.Key == key).File;
+        string file = this.topics.First(t => t.Key == key).File;
         string html = Wrap(Read(Path.Combine(AppContext.BaseDirectory, "Help", file)), anchor);
         this.page.Show(html, key);
     }
