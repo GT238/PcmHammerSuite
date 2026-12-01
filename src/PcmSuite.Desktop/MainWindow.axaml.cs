@@ -88,6 +88,12 @@ public partial class MainWindow : Window
         this.logger.HostDevice = this.connection.ProvideAsync;
         this.connection.Changed += this.ShowConnection;
 
+        // The Logger keeps the interface until Flash actually talks to the PCM: then it pauses (closing any recording), and
+        // reconnects, logging again if it was, when Flash is done. Switching tabs changes nothing.
+        this.loggerPause = new LoggerPause(this.logger, message => this.ShellStatus.Text = message);
+        this.flash.BeforeBusUse = this.loggerPause.PauseAsync;
+        this.flash.AfterBusUse = this.loggerPause.ResumeAsync;
+
         // PCM Hammer's desktop layouts: the flasher's menu / side panel / status bar, and the logger's full desktop view
         // (not the phone-style views, which are what PcmSuite showed at first).
         this.FlashHost.Content = new FlashDesktopView { DataContext = this.flash };
@@ -220,10 +226,8 @@ public partial class MainWindow : Window
     private readonly HelpView helpView;
     private readonly Tune.TuneViewModel tune;
     private readonly Tune.TuneView tuneView;
+    private readonly LoggerPause loggerPause;
     private bool closeConfirmed;
-
-    // True while the Logger is still connected although another tab is showing (for the Tuner's live trace).
-    private bool loggerInBackground;
 
     private string? flashFileHint;
     private string? loggerProfileHint;
@@ -237,56 +241,23 @@ public partial class MainWindow : Window
         }
 
         int next = this.Tabs.SelectedIndex;
-        int previous = this.currentTab;
-        if (next == previous || next < 0)
+        if (next == this.currentTab || next < 0)
         {
             return;
         }
 
+        // Switching tabs does not touch the connection: the Logger keeps logging (the Tuner's live trace follows it) and Flash
+        // takes the interface only while one of its operations runs.
         this.switching = true;
         try
         {
-            // Never take the interface away in the middle of a read, write or verify.
-            if (previous == FlashTab && this.flash.IsOperationRunning)
-            {
-                this.Tabs.SelectedIndex = previous;
-                this.ShellStatus.Text = "A flash operation is running. Wait for it to finish, or Cancel it, before switching tabs.";
-                return;
-            }
-
-            string message = string.Empty;
-            if (previous == FlashTab)
-            {
-                // Flash lets go of the interface (it stays open, for the next tab).
-                this.flash.ReleaseDevice();
-            }
-
-            if (next == FlashTab && this.logger.IsConnected)
-            {
-                // Flash talks to the PCM on its own: the Logger stops logging and lets go first.
-                this.loggerInBackground = false;
-                await this.logger.ToggleConnectionCommand.ExecuteAsync(null);
-                message = "Logger stopped so Flash can use the interface. ";
-            }
-            else if (previous == LoggerTab && next != LoggerTab && this.logger.IsConnected)
-            {
-                // Logger -> Tuner (or Help): the Logger keeps logging so the Tuner can follow the engine live.
-                this.loggerInBackground = true;
-                message = next == TuneTab ? "Logger stays connected for the live trace (switch Live on in a table). " : string.Empty;
-            }
-
-            if (next == LoggerTab)
-            {
-                this.loggerInBackground = false;
-            }
-
             this.currentTab = next;
             if (next == HelpTab)
             {
                 this.helpView.Refresh();
             }
 
-            message += await this.HandOverAsync(next);
+            string message = await this.GiveScreensTheConnectionAsync(next);
             this.ShellStatus.Text = message + this.ArrivalHint(next);
         }
         finally
@@ -295,19 +266,23 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Give the open interface to the Flash or Logger screen arriving on screen (nothing when none is open).</summary>
-    private async Task<string> HandOverAsync(int tab)
+    /// <summary>
+    /// With the interface open: Flash holds it (it only talks to the PCM while an operation runs), and the Logger connects when its
+    /// tab is shown (asking the PCM for its OS and parameters), unless it is paused for a Flash operation.
+    /// </summary>
+    private async Task<string> GiveScreensTheConnectionAsync(int tab)
     {
         if (this.connection.Device == null)
         {
             return string.Empty;
         }
 
-        if (tab == FlashTab && this.flash.SelectedDevice == null)
+        if (this.flash.SelectedDevice == null)
         {
             await this.flash.SelectDeviceCommand.ExecuteAsync(null);
         }
-        else if (tab == LoggerTab && !this.logger.IsConnected)
+
+        if (tab == LoggerTab && !this.logger.IsConnected && !this.loggerPause.IsPaused)
         {
             await this.logger.ConnectCommand.ExecuteAsync(null);
             return this.logger.IsConnected ? string.Empty : this.logger.StatusText + " ";
@@ -320,6 +295,7 @@ public partial class MainWindow : Window
     {
         if (await this.connection.ConnectAsync())
         {
+            await this.GiveScreensTheConnectionAsync(this.currentTab);
             this.ShellStatus.Text = $"Connected: {this.connection.Description}. The Flash and Logger tabs use this connection.";
         }
     }
@@ -345,28 +321,34 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (this.logger.IsConnected)
-        {
-            await this.logger.ToggleConnectionCommand.ExecuteAsync(null);
-        }
-
-        this.loggerInBackground = false;
+        // Same as a Flash operation: the Logger pauses, and comes back (logging again if it was) once the interface is back.
+        await this.loggerPause.PauseAsync();
         this.flash.ReleaseDevice();
-        this.ShellStatus.Text = await this.connection.ReinitializeAsync()
+        bool ok = await this.connection.ReinitializeAsync();
+        this.ShellStatus.Text = ok
             ? $"{this.connection.Description} re-initialized."
             : $"{this.connection.Description} did not answer. Check the cable and power, or Disconnect and Connect again.";
+        if (ok)
+        {
+            await this.GiveScreensTheConnectionAsync(this.currentTab);
+            await this.loggerPause.ResumeAsync();
+        }
+        else
+        {
+            await this.loggerPause.ForgetAsync();
+        }
     }
 
-    /// <summary>Stop the Logger, let Flash go, then close the interface.</summary>
+    /// <summary>Stop the Logger (and any reconnect after a Flash operation), let Flash go, then close the interface.</summary>
     private async Task DisconnectAllAsync()
     {
+        await this.loggerPause.ForgetAsync();
         if (this.logger.IsConnected)
         {
             // Stops logging and recording; the interface is the suite's, so the Logger only lets go of it.
             await this.logger.ToggleConnectionCommand.ExecuteAsync(null);
         }
 
-        this.loggerInBackground = false;
         this.flash.ReleaseDevice();
         this.connection.Disconnect();
     }
@@ -412,6 +394,7 @@ public partial class MainWindow : Window
 
         return tab switch
         {
+            FlashTab when this.logger.IsLogging => "The Logger keeps logging until a Flash operation starts; it resumes when the operation is done.",
             FlashTab when this.tune.CurrentProject is { } p => $"Read PCM saves in the project's reads folder ({p.ReadsFolder}).",
             LoggerTab when this.tune.CurrentProject is { } p => $"Recordings go to {p.LogsFolder}.",
             _ => string.Empty,

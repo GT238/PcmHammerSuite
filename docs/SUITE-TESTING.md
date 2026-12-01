@@ -20,8 +20,9 @@ Unlike the standalone Tuner download, **this build can talk to a PCM and can fla
 - The Flash tab is our own copy of the desktop layout that lives inside your `MainWindow.axaml` (a window cannot be hosted in a tab). It is bound to your
   `MainWindowViewModel`. Delete it if that layout ever moves into a control.
 - **One shared connection.** The suite opens the interface once (your device picker, from its own bar) and hands it to both view models through
-  a small `HostDevice` hook added to each, on the `suite-integration` branch of the fork: they use it and let it go, but never close it. Arriving at
-  Flash stops the Logger; the Logger stays connected between Logger, Tuner and Help for the Tuner's live trace. The flasher also takes a project
+  a small `HostDevice` hook added to each, on the `suite-integration` branch of the fork: they use it and let it go, but never close it. Switching tabs
+  changes nothing; the flasher calls `BeforeBusUse` / `AfterBusUse` around every operation that talks to the PCM, and the suite pauses the Logger
+  for it and reconnects it afterwards (same parameters, logging again if it was). The flasher also takes a project
   folder (`HostReadsFolder`, `HostBinFolder`) and a preselected BIN (`PreselectedBinPath`). With none of these set, both screens behave as before.
   See `docs/UPSTREAM-PROPOSALS.md` in the repository.
 

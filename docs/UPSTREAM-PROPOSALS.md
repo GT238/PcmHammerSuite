@@ -18,8 +18,10 @@ Both view models get a `HostDevice` hook: `Func<Task<(Device Device, bool Enable
   instead of finding one, and Disconnect lets go of it without closing it. The part of Connect after the device is open moved into
   `CompleteConnection`, shared by both paths; a host's interface is first put back on VPW (a CAN flash can leave it on CAN), and is
   given back if the PCM does not answer.
-- The host owns the interface and closes it. It makes sure one screen talks at a time (PcmSuite: arriving at Flash disconnects the
-  Logger; nothing changes hands during a read, write or verify). PCM Hammer's own clean-up after every read or write already returns
+- The host owns the interface and closes it. It makes sure one screen talks at a time: Flash calls `BeforeBusUse` before every
+  operation that talks to the PCM (read, write, verify, read properties, change VIN, unlock, halt kernel; not Test File Checksums)
+  and `AfterBusUse` when it is done, so PcmSuite pauses the Logger only then and reconnects it afterwards. Switching tabs changes
+  nothing. PCM Hammer's own clean-up after every read or write already returns
   the interface to standard VPW speed, so a 4x operation does not leave it unusable for the Logger.
 
 ## 2. A project folder and a chosen BIN for the flasher

@@ -18,6 +18,10 @@
     <ProjectReference Include="..\..\extern\PcmHammer\Apps\UI\Avalonia\PCMHammerAvalonia\PCMHammerAvalonia.csproj" />
     <ProjectReference Include="..\..\extern\PcmHammer\Apps\UI\Avalonia\PCMLoggerAvalonia\PCMLoggerAvalonia.csproj" />
   </ItemGroup>
+  <!-- The suite's own logic under test that needs nothing of the app around it (the app is an exe, so it is compiled in). -->
+  <ItemGroup>
+    <Compile Include="..\..\src\PcmSuite.Desktop\LoggerPause.cs" Link="Suite\LoggerPause.cs" />
+  </ItemGroup>
   <!-- A real BIN for the preselected-file test: PCM Hammer's own P01 test image. -->
   <ItemGroup>
     <None Include="..\..\extern\PcmHammer\Apps\Tests\TestData\P01_512KiB_12221588.bin" Link="TestData\P01_512KiB_12221588.bin"

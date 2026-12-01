@@ -51,16 +51,18 @@
 
 <h3 id="adapter">One connection, one project</h3>
 <p>
-    The bar at the top holds what every tab shares. <b>Interface:</b> connect once with <b>Connect...</b> (PCM Hammer's own device
-    picker); the Flash and Logger tabs both use that connection, and <b>Disconnect</b> closes it. <b>Project:</b> the project the
-    Tuner has open (<b>Projects...</b> to change it): Flash saves reads in its <code>reads</code> folder and its file picker
-    starts in it, the Logger records into its <code>logs</code> folder, and the Tuner opens its BINs.
+    The <b>Setup</b> tab holds what every tab shares, and the bar at the top shows it. <b>Interface:</b> connect once with
+    <b>Connect...</b> (PCM Hammer's own device picker); the Flash and Logger tabs both use that connection, and <b>Disconnect</b>
+    closes it. <b>Projects:</b> the projects folder and the open project: Flash saves reads in its <code>reads</code> folder and its
+    file picker starts in it, the Logger records into its <code>logs</code> folder, and the Tuner opens its BINs.
 </p>
 <p>
-    One tab talks to the PCM at a time. Going to Flash stops the Logger (closing its recording). The Logger stays connected while you
-    look at the Tuner or Help, so the Tuner's <b>Live</b> trace can follow the engine. A running read, write or verify cannot be
-    interrupted by switching tabs: wait for it to finish or cancel it first. The Logger's own device settings are not used in the
-    suite: the connection in the bar is.
+    Switching tabs does not touch the connection: the Logger keeps logging whichever tab you look at, so the Tuner's <b>Live</b>
+    trace can follow the engine. Only when a Flash operation that talks to the PCM starts (read, write, verify, read properties,
+    change VIN, unlock, halt kernel) does the Logger pause, closing any recording. When the operation is done it reconnects by itself,
+    with the same parameters, and logs again if it was logging. After a read or write the PCM restarts, so that can take a few
+    seconds; the status bar says what is happening. The Logger's own device settings are not used in the suite: the connection on
+    Setup is.
 </p>
 
 <h3 id="kernels">Kernel files</h3>
