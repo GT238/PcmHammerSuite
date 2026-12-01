@@ -57,32 +57,61 @@ public class VehiclePageTests : IDisposable
         await viewModel.ChooseInterfaceCommand.ExecuteAsync(null);
         Assert.True(viewModel.IsConnected);
 
-        List<string> texts = HeadlessUi.Session.Dispatch(
-            () =>
-            {
-                VehiclePage page = new VehiclePage { DataContext = viewModel };
-                Window window = new Window { Content = page, Width = 1100, Height = 900 };
-                window.Show();
+        (List<string> Texts, bool ConnectEnabled, bool DisconnectEnabled, double[] LabelRows) shown =
+            HeadlessUi.Session.Dispatch(
+                () =>
+                {
+                    VehiclePage page = new VehiclePage { DataContext = viewModel };
+                    Window window = new Window { Content = page, Width = 1100, Height = 900 };
+                    window.Show();
+                    window.UpdateLayout();    // a real layout pass, so positions mean something
 
-                List<string> shown = page.GetLogicalDescendants().OfType<TextBlock>()
-                    .Select(t => t.Text ?? string.Empty)
-                    .ToList();
-                Button connect = page.GetLogicalDescendants().OfType<Button>()
-                    .Single(b => b.Name == "Connect");
-                Button disconnect = page.GetLogicalDescendants().OfType<Button>()
-                    .Single(b => b.Name == "Disconnect");
+                    List<string> texts = page.GetLogicalDescendants().OfType<TextBlock>()
+                        .Select(t => t.Text ?? string.Empty)
+                        .ToList();
 
-                var result = new List<string>(shown) { connect.IsEnabled.ToString(), disconnect.IsEnabled.ToString() };
-                window.Close();
-                return result;
-            },
-            CancellationToken.None).GetAwaiter().GetResult();
+                    // The vehicle-details grid must lay its rows out top to bottom, not stack them in one row.
+                    double[] rows = IdentityLabels.Select(name =>
+                            page.GetLogicalDescendants().OfType<TextBlock>()
+                                .First(t => t.Text == name).Bounds.Position.Y)
+                        .ToArray();
+
+                    bool connect = page.GetLogicalDescendants().OfType<Button>().Single(b => b.Name == "Connect").IsEnabled;
+                    bool disconnect = page.GetLogicalDescendants().OfType<Button>().Single(b => b.Name == "Disconnect").IsEnabled;
+
+                    window.Close();
+                    return (texts, connect, disconnect, rows);
+                },
+                CancellationToken.None).GetAwaiter().GetResult();
 
         // The details the mock PCM gave, shown on the page, and the buttons in their connected state.
-        Assert.Contains("12345ABCDEF123456", texts);
-        Assert.Contains("12593358", texts);
-        Assert.Contains("Mock device", texts);
-        Assert.Equal("False", texts[^2]);    // Connect is off while connected
-        Assert.Equal("True", texts[^1]);     // Disconnect is on while connected
+        Assert.Contains("12345ABCDEF123456", shown.Texts);
+        Assert.Contains("12593358", shown.Texts);
+        Assert.Contains("Mock device", shown.Texts);
+        Assert.False(shown.ConnectEnabled);      // Connect is off while connected
+        Assert.True(shown.DisconnectEnabled);    // Disconnect is on while connected
+
+        // Each label below the one before it: nine rows on the page, not nine labels painted over each other.
+        double previous = -1;
+        for (int row = 0; row < IdentityLabels.Length; row++)
+        {
+            Assert.True(shown.LabelRows[row] > previous,
+                $"The '{IdentityLabels[row]}' row is not laid out below the one before it (y = {shown.LabelRows[row]}).");
+            previous = shown.LabelRows[row];
+        }
     }
+
+    /// <summary>The vehicle-details grid's row labels, in the order they appear on the page.</summary>
+    private static readonly string[] IdentityLabels =
+    {
+        "Type",
+        "Operating system",
+        "VIN",
+        "Calibration ID",
+        "Hardware ID",
+        "Serial number",
+        "Broadcast code",
+        "Manufacturer counter",
+        "Battery voltage",
+    };
 }
