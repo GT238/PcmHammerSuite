@@ -1,7 +1,7 @@
 # PcmSuite (prototype): notes for PCM Hammer's maintainers
 
-This is the full suite: PCM Hammer's own Avalonia Flash and Logger screens, used unmodified from your repository (the exact commit is on the
-**About** tab), plus a new Tuner, in one window. It is an independent prototype, not a PCM Hammer release.
+This is the full suite: PCM Hammer's own Avalonia Flash and Logger screens, from your repository with small hooks added (the exact commit is on
+the **About** tab), plus a new Tuner, in one window. It is an independent prototype, not a PCM Hammer release.
 
 Unlike the standalone Tuner download, **this build can talk to a PCM and can flash it.** It is meant for you to look at and try, not for general testing.
 
@@ -14,20 +14,23 @@ Unlike the standalone Tuner download, **this build can talk to a PCM and can fla
 
 ## How it is put together
 
-- `extern/PcmHammer` is your repository as a git submodule, pinned to one `develop` commit and unmodified. `PCMHammerAvalonia` and
+- `extern/PcmHammer` is your repository as a git submodule: the `suite-integration` branch of the GT238/PcmHammer fork, which is `develop` plus
+  the hooks described below. `PCMHammerAvalonia` and
   `PCMLoggerAvalonia` are referenced as projects. The Logger tab is your `MainView` as it is.
 - The Flash tab is our own copy of the desktop layout that lives inside your `MainWindow.axaml` (a window cannot be hosted in a tab). It is bound to your
-  unchanged `MainWindowViewModel`. Delete it if that layout ever moves into a control.
-- **The adapter is not shared.** Each of your view models opens and owns its own device, so the shell lets go of the adapter when you leave a tab:
-  leaving Flash disposes its device, and leaving the Logger disconnects it, except between Logger, Tuner and Help, where it stays connected for the Tuner's live
-  trace. A real shared connection needs both view models to accept a device from outside; see `docs/UPSTREAM-PROPOSALS.md` in the repository.
+  `MainWindowViewModel`. Delete it if that layout ever moves into a control.
+- **One shared connection.** The suite opens the interface once (your device picker, from its own bar) and hands it to both view models through
+  a small `HostDevice` hook added to each, on the `suite-integration` branch of the fork: they use it and let it go, but never close it. Arriving at
+  Flash stops the Logger; the Logger stays connected between Logger, Tuner and Help for the Tuner's live trace. The flasher also takes a project
+  folder (`HostReadsFolder`, `HostBinFolder`) and a preselected BIN (`PreselectedBinPath`). With none of these set, both screens behave as before.
+  See `docs/UPSTREAM-PROPOSALS.md` in the repository.
 
 ## What has not been tried
 
 Please be careful with anything on this list. It has not been tested on hardware:
 
-- The hand-over of the adapter between the Flash and Logger tabs.
-- The Select Device dialog opened from the Flash tab in this hosting.
+- The shared connection on real hardware: connect once, log, go to Flash, read or write, come back to the Logger.
+- The device picker opened from the suite's bar.
 - The Logger's live trace feeding the Tuner after the layout change.
 - A real flash write started from this build. Read, write and verify are your code, but the hosting around them is new.
 

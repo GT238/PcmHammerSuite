@@ -5,7 +5,7 @@ namespace PcmSuite;
 
 /// <summary>
 /// Hands the Logger's live readings to the Tune tab. It only reads the Logger's public Readings list (the same one its
-/// Live Values screen shows), so PCM Hammer's code stays unchanged.
+/// Live Values screen shows), so no hook in PCM Hammer is needed for it.
 /// </summary>
 internal sealed class LoggerLiveSource : ILiveSource
 {

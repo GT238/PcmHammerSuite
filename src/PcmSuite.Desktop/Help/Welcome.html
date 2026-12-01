@@ -17,7 +17,7 @@
 <ol>
     <li><a target="_self" href="#tabs">What each tab does</a></li>
     <li><a target="_self" href="#workflow">A typical session</a></li>
-    <li><a target="_self" href="#adapter">One adapter at a time</a></li>
+    <li><a target="_self" href="#adapter">One connection, one project</a></li>
     <li><a target="_self" href="#kernels">Kernel files</a></li>
     <li><a target="_self" href="#safety">Before you flash</a></li>
     <li><a target="_self" href="#problems">Reporting a problem</a></li>
@@ -38,22 +38,29 @@
 <ol>
     <li><b>Make a project</b> (Tuner, menu, Project, Projects..., New project...). Give it a name and the vehicle details,
         and say where the tune starts.</li>
-    <li><b>Read the PCM</b> on the Flash tab. Save the read in the project's <code>reads</code> folder (the Flash tab
-        shows the path, and it is on the clipboard). The Tuner notices the new file and offers to open it. The first
-        read becomes the project's untouched base.</li>
+    <li><b>Connect</b> the interface once, with <b>Connect...</b> in the bar at the top. The Flash and Logger tabs both use it.</li>
+    <li><b>Read the PCM</b> on the Flash tab. The save dialog opens in the project's <code>reads</code> folder with a dated
+        name. The Tuner notices the new file and offers to open it. The first read becomes the project's untouched base.</li>
     <li><b>Edit</b> in the Tuner. Changes against the base are marked automatically. <b>Save As</b> writes a new numbered
         file in the project's <code>edits</code> folder, with the checksums corrected.</li>
-    <li><b>Write it back</b> on the Flash tab. After a good Save As, the Tuner offers <b>Send to Flash</b>.</li>
+    <li><b>Write it back</b> on the Flash tab. After a good Save As, the Tuner offers <b>Send to Flash</b>: Write PCM (or Verify)
+        then uses that file, without a file picker.</li>
     <li><b>Log</b> a drive on the Logger tab with one of the ready-made tuning profiles. Recordings go to the project's
         <code>logs</code> folder, and the Tuner's <b>VE wizard</b> can read the newest one and suggest corrections.</li>
 </ol>
 
-<h3 id="adapter">One adapter at a time</h3>
+<h3 id="adapter">One connection, one project</h3>
 <p>
-    Only one tab can use the adapter at a time. Leaving the Flash tab releases the adapter. The Logger stays connected when
-    you move between the Logger, the Tuner and Help, so the Tuner's <b>Live</b> trace can follow the engine; going to
-    Flash, Logs, About or Credits disconnects it. Flash operations that are running (read, write, verify) cannot be interrupted by
-    switching tabs: wait for them to finish or cancel them first.
+    The bar at the top holds what every tab shares. <b>Interface:</b> connect once with <b>Connect...</b> (PCM Hammer's own device
+    picker); the Flash and Logger tabs both use that connection, and <b>Disconnect</b> closes it. <b>Project:</b> the project the
+    Tuner has open (<b>Projects...</b> to change it): Flash saves reads in its <code>reads</code> folder and its file picker
+    starts in it, the Logger records into its <code>logs</code> folder, and the Tuner opens its BINs.
+</p>
+<p>
+    One tab talks to the PCM at a time. Going to Flash stops the Logger (closing its recording). The Logger stays connected while you
+    look at the Tuner or Help, so the Tuner's <b>Live</b> trace can follow the engine. A running read, write or verify cannot be
+    interrupted by switching tabs: wait for it to finish or cancel it first. The Logger's own device settings are not used in the
+    suite: the connection in the bar is.
 </p>
 
 <h3 id="kernels">Kernel files</h3>

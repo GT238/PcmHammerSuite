@@ -1,11 +1,18 @@
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 
 namespace PcmSuite;
 
 /// <summary>
-/// Prototype shell. Each PcmHammer screen opens and holds its own adapter, so the shell hands the
-/// adapter over: leaving a tab releases that tab's device, and the tab you arrive at connects as
-/// usual. (A true shared connection needs both view models to accept a device from outside.)
+/// The suite's shell. Every tab shares two things, shown in the bar at the top:
+/// <list type="bullet">
+/// <item>One interface connection (<see cref="SuiteConnection"/>), opened once and handed to PCM Hammer's Flash and Logger screens
+/// through their HostDevice hooks. One screen talks through it at a time: arriving at Flash releases the Logger, arriving at the
+/// Logger releases Flash, and nothing changes hands during a read, write or verify. The Logger stays connected while the Tuner
+/// shows, for the live trace.</item>
+/// <item>One project (the Tuner's): Flash reads are saved in its reads folder and Flash's file picker starts in it, the Logger
+/// records into its logs folder, and the Tuner opens its BINs.</item>
+/// </list>
 /// </summary>
 public partial class MainWindow : Window
 {
@@ -16,6 +23,7 @@ public partial class MainWindow : Window
 
     private readonly PCMHammerAvalonia.ViewModels.MainWindowViewModel flash = new();
     private readonly PCMLoggerAvalonia.ViewModels.MainWindowViewModel logger = new();
+    private readonly SuiteConnection connection;
 
     private int currentTab = FlashTab;
     private bool switching;
@@ -71,6 +79,12 @@ public partial class MainWindow : Window
             }
         };
 
+        // The one interface connection, which the Flash and Logger screens take from the suite instead of opening their own.
+        this.connection = new SuiteConnection(this, message => this.ShellStatus.Text = message);
+        this.flash.HostDevice = this.connection.ProvideAsync;
+        this.logger.HostDevice = this.connection.ProvideAsync;
+        this.connection.Changed += this.ShowConnection;
+
         // PCM Hammer's desktop layouts: the flasher's menu / side panel / status bar, and the logger's full desktop view
         // (not the phone-style views, which are what PcmSuite showed at first).
         this.FlashHost.Content = new FlashDesktopView { DataContext = this.flash };
@@ -85,10 +99,20 @@ public partial class MainWindow : Window
         // One profile folder for the Logger and the Tune tab: put the tuning profiles that ship with PcmSuite into
         // it (never overwriting a file the user has edited).
         Tune.LogProfileCatalog.Seed(Path.Combine(AppContext.BaseDirectory, "Profiles"), Tune.LogProfileCatalog.SharedFolder);
-        // A project's recordings go in its own logs folder; closing the project puts the Logger back where it was.
+
+        // The one project: the Logger records into its logs folder, Flash saves reads in its reads folder and opens BINs from its
+        // folder. Closing the project puts both back where they were.
         string defaultLogFolder = this.logger.LogFolder;
         this.tune.ProjectChanged += project =>
+        {
             this.logger.LogFolder = project != null ? project.LogsFolder : defaultLogFolder;
+            this.flash.HostReadsFolder = project?.ReadsFolder;
+            this.flash.HostBinFolder = project?.ProjectFolder;
+
+            // The project can change off the UI thread (it is restored while the window opens): update the bar on the UI thread.
+            string name = project?.DisplayName ?? "None";
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => this.ProjectText.Text = name);
+        };
 
         this.tuneView = new Tune.TuneView { DataContext = this.tune };
         this.TuneHost.Content = this.tuneView;
@@ -116,33 +140,19 @@ public partial class MainWindow : Window
                                     "official PCM Hammer release into this folder (" + AppContext.BaseDirectory + ").";
         }
 
-        // "Send to Flash": the Flash screen picks its file through its own dialog and has no way to be
-        // handed a path, so the shell switches tabs and puts the path on the clipboard for the picker.
-        this.tune.SendToFlashRequested += async path =>
+        // "Send to Flash": the Flash screen takes the saved file for its next Write (or Verify), instead of its file picker.
+        this.tune.SendToFlashRequested += path =>
         {
+            this.flash.PreselectedBinPath = path;
             this.flashFileHint = path;
-            if (this.Clipboard != null)
-            {
-                await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(this.Clipboard, path);
-            }
-
             this.Tabs.SelectedIndex = FlashTab;
         };
 
-        // A new project that starts with a read from the PCM: take the user to the Flash tab with the project's reads
-        // folder on the clipboard (the Flash screen's file picker cannot be preset).
-        this.tune.FlashReadRequested += async project =>
-        {
-            if (this.Clipboard != null)
-            {
-                await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(this.Clipboard, project.ReadsFolder);
-            }
-
-            this.Tabs.SelectedIndex = FlashTab;
-        };
+        // A new project that starts with a read from the PCM: Flash's Read saves in the project's reads folder.
+        this.tune.FlashReadRequested += project => this.Tabs.SelectedIndex = FlashTab;
 
         // Logging profiles: the Logger opens a profile through its own file picker and cannot be handed a path,
-        // so the shell switches tabs and puts the profile's path on the clipboard, as for Send to Flash.
+        // so the shell switches tabs and puts the profile's path on the clipboard for it.
         this.tune.UseProfileRequested += async path =>
         {
             this.loggerProfileHint = path;
@@ -155,7 +165,7 @@ public partial class MainWindow : Window
         };
 
         // Closing the window must not lose unsaved tuning edits, must not kill a flash operation half-way through,
-        // and must let go of the adapter (and stop logging, which closes the log file) before the app exits.
+        // and must stop logging (which closes the log file) and close the interface before the app exits.
         this.Closing += async (_, e) =>
         {
             if (this.closeConfirmed)
@@ -170,10 +180,7 @@ public partial class MainWindow : Window
                 return;
             }
 
-            bool holdsAdapter = (this.currentTab == LoggerTab && this.logger.IsConnected)
-                                || this.loggerInBackground
-                                || (this.currentTab == FlashTab && this.flash.SelectedDevice != null);
-            if (!this.tune.IsDirty && !holdsAdapter)
+            if (!this.tune.IsDirty && this.connection.Device == null && !this.logger.IsConnected)
             {
                 return;
             }
@@ -190,13 +197,7 @@ public partial class MainWindow : Window
                 }
             }
 
-            await this.ReleaseAsync(this.currentTab);
-            if (this.loggerInBackground)
-            {
-                this.loggerInBackground = false;
-                await this.ReleaseAsync(LoggerTab);
-            }
-
+            await this.DisconnectAllAsync();
             this.closeConfirmed = true;
             this.Close();
         };
@@ -206,6 +207,12 @@ public partial class MainWindow : Window
     private readonly Tune.TuneViewModel tune;
     private readonly Tune.TuneView tuneView;
     private bool closeConfirmed;
+
+    // True while the Logger is still connected although another tab is showing (for the Tuner's live trace).
+    private bool loggerInBackground;
+
+    private string? flashFileHint;
+    private string? loggerProfileHint;
 
     private async void OnTabChanged(object? sender, SelectionChangedEventArgs e)
     {
@@ -225,7 +232,7 @@ public partial class MainWindow : Window
         this.switching = true;
         try
         {
-            // Never take the adapter away in the middle of a read, write or verify.
+            // Never take the interface away in the middle of a read, write or verify.
             if (previous == FlashTab && this.flash.IsOperationRunning)
             {
                 this.Tabs.SelectedIndex = previous;
@@ -233,24 +240,30 @@ public partial class MainWindow : Window
                 return;
             }
 
-            string message;
-            bool loggerHeld = (previous == LoggerTab && this.logger.IsConnected) || this.loggerInBackground;
-            if (loggerHeld && (next == LoggerTab || next == TuneTab || next == HelpTab))
+            string message = string.Empty;
+            if (previous == FlashTab)
             {
-                // Logger <-> Tuner (or Help): the Logger keeps its connection so the Tuner can follow the engine live.
-                this.loggerInBackground = next != LoggerTab;
-                message = next == TuneTab
-                    ? "Logger stays connected for the live trace (switch Live on in a table). "
-                    : string.Empty;
+                // Flash lets go of the interface (it stays open, for the next tab).
+                this.flash.ReleaseDevice();
             }
-            else if (loggerHeld)
+
+            if (next == FlashTab && this.logger.IsConnected)
+            {
+                // Flash talks to the PCM on its own: the Logger stops logging and lets go first.
+                this.loggerInBackground = false;
+                await this.logger.ToggleConnectionCommand.ExecuteAsync(null);
+                message = "Logger stopped so Flash can use the interface. ";
+            }
+            else if (previous == LoggerTab && next != LoggerTab && this.logger.IsConnected)
+            {
+                // Logger -> Tuner (or Help): the Logger keeps logging so the Tuner can follow the engine live.
+                this.loggerInBackground = true;
+                message = next == TuneTab ? "Logger stays connected for the live trace (switch Live on in a table). " : string.Empty;
+            }
+
+            if (next == LoggerTab)
             {
                 this.loggerInBackground = false;
-                message = await this.ReleaseAsync(LoggerTab);
-            }
-            else
-            {
-                message = await this.ReleaseAsync(previous);
             }
 
             this.currentTab = next;
@@ -259,6 +272,7 @@ public partial class MainWindow : Window
                 this.helpView.Refresh();
             }
 
+            message += await this.HandOverAsync(next);
             this.ShellStatus.Text = message + this.ArrivalHint(next);
         }
         finally
@@ -267,42 +281,75 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Let go of the adapter held by the tab being left.</summary>
-    private async Task<string> ReleaseAsync(int tab)
+    /// <summary>Give the open interface to the Flash or Logger screen arriving on screen (nothing when none is open).</summary>
+    private async Task<string> HandOverAsync(int tab)
     {
-        switch (tab)
+        if (this.connection.Device == null)
         {
-            case LoggerTab when this.logger.IsConnected:
-                // Stops logging and recording, then closes the port.
-                await this.logger.ToggleConnectionCommand.ExecuteAsync(null);
-                return "Logger disconnected. ";
-
-            case FlashTab when this.flash.SelectedDevice != null:
-                try
-                {
-                    this.flash.SelectedDevice.Dispose();
-                }
-                catch
-                {
-                    // Best effort: the port is being released regardless.
-                }
-
-                this.flash.PcmFlasher = null;
-                this.flash.PcmReader = null;
-                this.flash.Vehicle = null;
-                this.flash.SelectedDevice = null;
-                return "Flash adapter released. ";
-
-            default:
-                return string.Empty;
+            return string.Empty;
         }
+
+        if (tab == FlashTab && this.flash.SelectedDevice == null)
+        {
+            await this.flash.SelectDeviceCommand.ExecuteAsync(null);
+        }
+        else if (tab == LoggerTab && !this.logger.IsConnected)
+        {
+            await this.logger.ConnectCommand.ExecuteAsync(null);
+            return this.logger.IsConnected ? string.Empty : this.logger.StatusText + " ";
+        }
+
+        return string.Empty;
     }
 
-    // True while the Logger is still connected although the Tune tab is showing (for the live trace).
-    private bool loggerInBackground;
+    private async void OnConnectionButton(object? sender, RoutedEventArgs e)
+    {
+        if (this.connection.Device == null)
+        {
+            if (await this.connection.ConnectAsync())
+            {
+                this.ShellStatus.Text = $"Connected: {this.connection.Description}. " + await this.HandOverAsync(this.currentTab);
+            }
 
-    private string? flashFileHint;
-    private string? loggerProfileHint;
+            return;
+        }
+
+        if (this.flash.IsOperationRunning)
+        {
+            this.ShellStatus.Text = "A flash operation is running. Wait for it to finish, or Cancel it, before disconnecting.";
+            return;
+        }
+
+        await this.DisconnectAllAsync();
+        this.ShellStatus.Text = "Interface disconnected.";
+    }
+
+    /// <summary>Stop the Logger, let Flash go, then close the interface.</summary>
+    private async Task DisconnectAllAsync()
+    {
+        if (this.logger.IsConnected)
+        {
+            // Stops logging and recording; the interface is the suite's, so the Logger only lets go of it.
+            await this.logger.ToggleConnectionCommand.ExecuteAsync(null);
+        }
+
+        this.loggerInBackground = false;
+        this.flash.ReleaseDevice();
+        this.connection.Disconnect();
+    }
+
+    private void ShowConnection()
+    {
+        this.ConnectionText.Text = this.connection.Description;
+        this.ConnectionButton.Content = this.connection.Device == null ? "Connect..." : "Disconnect";
+    }
+
+    private async void OnProjects(object? sender, RoutedEventArgs e)
+    {
+        // The projects page belongs to the Tuner: show it there.
+        this.Tabs.SelectedIndex = TuneTab;
+        await this.tuneView.ShowProjectsAsync();
+    }
 
     /// <summary>
     /// Can the flasher find any kernel: a Kernel-*.bin beside the exe or in its Kernels folder (where PCM Hammer's loader looks
@@ -321,27 +368,28 @@ public partial class MainWindow : Window
         if (tab == LoggerTab && this.loggerProfileHint != null)
         {
             string hint = $"Profile '{Path.GetFileNameWithoutExtension(this.loggerProfileHint)}' is ready: its path is on the clipboard. " +
-                          "Press Connect, then Params → Open Profile and paste the path into the file name box.";
+                          "Use Params → Open Profile and paste the path into the file name box.";
             this.loggerProfileHint = null;
             return hint;
         }
 
         if (tab == FlashTab && this.flashFileHint != null)
         {
-            string hint = $"Ready to flash {Path.GetFileName(this.flashFileHint)}: its path is on the clipboard " +
-                          "(paste it into the file picker). Use Select Device to connect, then Write.";
+            string hint = $"Ready to flash {Path.GetFileName(this.flashFileHint)}: Write PCM uses it (no file picker)." +
+                          (this.connection.Device == null ? " Connect the interface first (top left)." : string.Empty);
             this.flashFileHint = null;
             return hint;
         }
 
-        string project = this.tune.CurrentProject is { } open
-            ? $" Project '{open.DisplayName}': save reads in {open.ReadsFolder}."
-            : string.Empty;
+        if (this.connection.Device == null && tab is FlashTab or LoggerTab)
+        {
+            return "Connect the interface (top left) to use it here.";
+        }
+
         return tab switch
         {
-            LoggerTab => "Press Connect to use the adapter here." +
-                         (this.tune.CurrentProject is { } p ? $" Recordings go to {p.LogsFolder}." : string.Empty),
-            FlashTab => "Use Select Device to connect here." + project,
+            FlashTab when this.tune.CurrentProject is { } p => $"Read PCM saves in the project's reads folder ({p.ReadsFolder}).",
+            LoggerTab when this.tune.CurrentProject is { } p => $"Recordings go to {p.LogsFolder}.",
             _ => string.Empty,
         };
     }

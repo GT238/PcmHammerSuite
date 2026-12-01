@@ -36,6 +36,10 @@ jobs:
       - name: Test the Tuner
         run: dotnet test extern/PcmTuner/tests/PcmSuite.Tests --configuration Release --verbosity normal
 
+      # The suite's own tests: the shared connection and project hooks in PCM Hammer's Flash and Logger screens (mock interface).
+      - name: Test the suite
+        run: dotnet test tests/PcmSuite.Desktop.Tests --configuration Release --verbosity normal -p:PcmHammerKernels=false
+
   # Linux builds the app and the tests directly. PcmSuite.sln also lists PCM Hammer's own projects, which target Android too
   # and would need the Android SDK.
   linux:
@@ -61,3 +65,7 @@ jobs:
 
       - name: Test the Tuner
         run: dotnet test extern/PcmTuner/tests/PcmSuite.Tests --configuration Release --verbosity normal
+
+      # The suite's own tests: the shared connection and project hooks in PCM Hammer's Flash and Logger screens (mock interface).
+      - name: Test the suite
+        run: dotnet test tests/PcmSuite.Desktop.Tests --configuration Release --verbosity normal -p:PcmHammerKernels=false

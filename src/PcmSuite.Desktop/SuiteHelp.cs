@@ -35,7 +35,7 @@ public static class SuiteHelp
         }
 
         tasks.Add(new("Get the kernel files", "Why they are not included", "welcome", "kernels"));
-        tasks.Add(new("Understand why only one tab can use the adapter", "One adapter at a time", "welcome", "adapter"));
+        tasks.Add(new("Connect once for Flash and Logger, and share the project", "One connection, one project", "welcome", "adapter"));
         tasks.Add(new("Check what to do before flashing", "A safety checklist", "welcome", "safety"));
         return tasks;
     }

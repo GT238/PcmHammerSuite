@@ -7,7 +7,7 @@ Tools for tuning a GM PCM, in two forms:
 
 This is an independent prototype built on [PCM Hammer](https://github.com/PcmHammer/PcmHammer). It is not an official PCM Hammer release. The suite puts together two git submodules:
 
-- `extern/PcmHammer`: **Flash** and **Logger** are PCM Hammer's own Avalonia screens, used unmodified.
+- `extern/PcmHammer`: **Flash** and **Logger** are PCM Hammer's own Avalonia screens. The submodule is the `suite-integration` branch of the [GT238/PcmHammer](https://github.com/GT238/PcmHammer) fork: PCM Hammer plus small hooks that let a host share one interface connection and a project folder with those screens (see [docs/UPSTREAM-PROPOSALS.md](docs/UPSTREAM-PROPOSALS.md)).
 - `extern/PcmTuner`: the **Tuner** tab is the PCM Tuner: open a BIN with its XDF, edit tables, compare, correct the checksums and save. Here it builds against `extern/PcmHammer` (set in `PcmHammer.Location.props`), so the suite has one copy of PCM Hammer.
 
 Clone, then fetch the two submodules: `git clone https://github.com/GT238/PcmHammerSuite.git`, then `git submodule update --init` inside it. Without that step both submodules are empty and the build fails. PcmTuner's own PCM Hammer (`extern/PcmTuner/extern/PcmHammer`) is not needed here.
@@ -69,8 +69,8 @@ A prototype, built by one person. Please read this before you flash anything.
 - The checksum fixing is tested against PCM Hammer's own validator on real P01 files (P59 uses the same code but has had less testing), but **the Tuner's edits are suggestions you are responsible for**. Flash only to a PCM you can recover.
 - Not yet tried on a real vehicle log: the log map and the VE wizard (the log reader itself has been run on real Logger files, which were engine-off logs).
 - **Find tables from a similar BIN** has been measured on one pair of operating systems (two P01 families). Other families (P59, E38...) are untried. Please say how it does on yours.
-- Not yet tried in the live app: a BIN opened without its XDF, and handing the adapter between tabs in the suite.
-- Only one tab can use the adapter at a time. Switching tabs releases and reconnects it. A shared connection would need small changes in PCM Hammer; see [docs/UPSTREAM-PROPOSALS.md](docs/UPSTREAM-PROPOSALS.md).
+- Not yet tried in the live app: a BIN opened without its XDF.
+- **One connection and one project for every tab.** The bar at the top holds the interface (connect once; Flash and Logger both use it) and the project (Flash reads are saved in its `reads` folder and its file picker starts there, the Logger records into its `logs` folder, the Tuner opens its BINs). One tab talks to the PCM at a time: arriving at Flash stops the Logger. This needs small additions to PCM Hammer's Flash and Logger screens, on the `suite-integration` branch of the PCM Hammer fork the submodule points at (see [docs/UPSTREAM-PROPOSALS.md](docs/UPSTREAM-PROPOSALS.md)). Tested with PCM Hammer's mock interface; not yet on a vehicle.
 - Not done yet: equation overrides for a bad XDF scaling, and a settings screen.
 
 ## Credits and licence
