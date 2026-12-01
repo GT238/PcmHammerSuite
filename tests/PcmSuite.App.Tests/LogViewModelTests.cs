@@ -54,7 +54,18 @@ public class LogViewModelTests : IDisposable
         projects.Open(projects.Create(new ProjectInfo { Name = "Commodore VT" }));
 
         LogViewModel viewModel = new LogViewModel(log, connection, new BusLease(log), projects);
-        await viewModel.PrepareCommand.ExecuteAsync(null);
+
+        // Connecting auto-prepares in the background; wait for that to finish (or run it if it has not started).
+        for (int attempt = 0; attempt < 100 && viewModel.Busy; attempt++)
+        {
+            await Task.Delay(50);
+        }
+
+        if (!viewModel.IsPrepared)
+        {
+            await viewModel.PrepareCommand.ExecuteAsync(null);
+        }
+
         Assert.True(viewModel.IsPrepared, viewModel.Status);
         return (log, viewModel);
     }
@@ -153,6 +164,12 @@ public class LogViewModelTests : IDisposable
     public async Task Start_WithNoParametersTicked_SaysSo_AndLogsNothing()
     {
         (AppLog _, LogViewModel viewModel) = await LogViewModelTests.ConnectedAndPrepared();
+
+        // Connecting auto-applies the default profile, which ticks rows: un-tick everything to reach the guard.
+        foreach (ParameterRow row in viewModel.ParameterRows)
+        {
+            row.Enabled = false;
+        }
 
         viewModel.StartCommand.Execute(null);
 

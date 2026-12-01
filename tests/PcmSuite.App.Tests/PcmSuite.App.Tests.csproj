@@ -30,6 +30,6 @@
     <Content Include="..\..\extern\PcmHammer\Apps\UI\WindowsForms\PcmLogger\DiagnosticCodes.txt"
              Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\extern\PcmHammer\Apps\UI\Avalonia\PCMLoggerAvalonia\DefaultProfiles\Overview.LogProfile"
-             Link="Profiles\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+             Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

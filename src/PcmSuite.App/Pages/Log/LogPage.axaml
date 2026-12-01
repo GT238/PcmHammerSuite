@@ -36,23 +36,14 @@
                             A profile ticks a set of parameters, with units and chart zoom. Shared with the Tuner: saved
                             profiles appear there too.
                         </TextBlock>
+                        <ComboBox x:Name="ProfileList" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}"
+                                  MinWidth="300" HorizontalAlignment="Left"/>
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <ComboBox x:Name="ProfileList" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}"
-                                      MinWidth="380" HorizontalAlignment="Left">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="model:LogProfileInfo">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                                            <TextBlock Text="{Binding CountText}" Opacity="0.6"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
                             <Button x:Name="ApplyProfile" Content="Apply" Command="{Binding ApplyProfileCommand}"/>
                             <Button x:Name="RefreshProfiles" Content="Refresh" Command="{Binding RefreshProfilesCommand}"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBox x:Name="SaveProfileNameBox" Text="{Binding SaveProfileName}" Width="260"
+                            <TextBox x:Name="SaveProfileNameBox" Text="{Binding SaveProfileName}" Width="220"
                                      Watermark="Name for the saved profile"/>
                             <Button x:Name="SaveProfile" Content="Save current selection" Command="{Binding SaveProfileCommand}"/>
                         </StackPanel>
@@ -62,6 +53,8 @@
                 <!-- ── Parameters ────────────────────────────────────────────── -->
                 <Expander IsExpanded="True" Header="Parameters" HorizontalAlignment="Stretch">
                     <StackPanel Spacing="10" Margin="0,8,0,0">
+                        <TextBlock Text="Click a parameter's name to tick or un-tick it; the chart plots the zoomed ones."
+                                   Opacity="0.7" TextWrapping="Wrap"/>
                         <TextBox x:Name="Filter" Text="{Binding FilterText}" Width="380" HorizontalAlignment="Left"/>
                         <ListBox x:Name="ParameterList" ItemsSource="{Binding ParameterRows}" Height="380">
                             <ListBox.ItemTemplate>
@@ -72,7 +65,9 @@
                                         <CheckBox Grid.Column="1" IsChecked="{Binding Zoom}"
                                                   ToolTip.Tip="Chart this parameter"/>
                                         <TextBlock Grid.Column="2" Text="{Binding Name}" VerticalAlignment="Center"
-                                                   TextTrimming="CharacterEllipsis"/>
+                                                   TextTrimming="CharacterEllipsis" Cursor="Hand"
+                                                   ToolTip.Tip="Click to log this parameter"
+                                                   Tapped="OnParameterNameTapped"/>
                                         <ComboBox Grid.Column="3" ItemsSource="{Binding UnitOptions}"
                                                   SelectedItem="{Binding SelectedUnit}" MinWidth="170"
                                                   VerticalAlignment="Center"/>
@@ -105,6 +100,7 @@
                     <TextBlock Text="RECORDING" FontWeight="SemiBold" VerticalAlignment="Center"
                                IsVisible="{Binding IsRecording}"/>
                 </StackPanel>
+                <TextBlock Text="{Binding Status}" Opacity="0.75" TextWrapping="Wrap"/>
 
                 <Border BorderThickness="1" BorderBrush="{DynamicResource ControlElevationBorderBrush}" CornerRadius="4">
                     <local:StripChart x:Name="Chart" Height="220"/>

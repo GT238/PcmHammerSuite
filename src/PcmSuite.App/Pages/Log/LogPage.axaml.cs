@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using PcmSuite.App.Services;
 
@@ -19,6 +20,16 @@ public partial class LogPage : UserControl
 
     /// <summary>The view model this page shows.</summary>
     public LogViewModel ViewModel => (LogViewModel)this.DataContext!;
+
+    /// <summary>Clicking a parameter's name ticks it for logging (the checkbox remains for the other direction).</summary>
+    private void OnParameterNameTapped(object? sender, TappedEventArgs e)
+    {
+        if ((sender as TextBlock)?.DataContext is ParameterRow row)
+        {
+            row.Enabled = !row.Enabled;
+            e.Handled = true;
+        }
+    }
 
     private void WireChart()
     {
@@ -47,3 +58,4 @@ public partial class LogPage : UserControl
         base.OnUnloaded(e);
     }
 }
+
