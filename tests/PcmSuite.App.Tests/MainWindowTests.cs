@@ -38,7 +38,7 @@ public class MainWindowTests : IDisposable
     {
         _ = HeadlessUi.Session;
 
-        (string? Startup, string Away, string Back) shown = HeadlessUi.Session.Dispatch(
+        (string? Startup, string Away, string Other, string Back) shown = HeadlessUi.Session.Dispatch(
             () =>
             {
                 MainWindow window = new MainWindow();
@@ -48,16 +48,19 @@ public class MainWindowTests : IDisposable
 
                 navigation.SelectedIndex = 1;    // Read and write
                 string away = window.Page.Content?.GetType().Name ?? "(nothing)";
+                navigation.SelectedIndex = 2;    // Log (still a placeholder)
+                string other = window.Page.Content?.GetType().Name ?? "(nothing)";
                 navigation.SelectedIndex = 0;    // Vehicle again
                 string back = window.Page.Content?.GetType().Name ?? "(nothing)";
 
                 window.Close();
-                return (startup, away, back);
+                return (startup, away, other, back);
             },
             CancellationToken.None).GetAwaiter().GetResult();
 
         Assert.Equal("VehiclePage", shown.Startup);
-        Assert.Equal("StackPanel", shown.Away);       // the Read-and-write placeholder
+        Assert.Equal("ReadWritePage", shown.Away);    // the real Read and write page (section 5.2)
+        Assert.Equal("StackPanel", shown.Other);      // the Log placeholder
         Assert.Equal("VehiclePage", shown.Back);
     }
 }

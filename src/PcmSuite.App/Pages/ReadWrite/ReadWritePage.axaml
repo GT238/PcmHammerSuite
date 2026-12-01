@@ -1,0 +1,84 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PcmSuite.App.Pages.ReadWrite"
+             x:Class="PcmSuite.App.Pages.ReadWrite.ReadWritePage"
+             x:DataType="vm:ReadWriteViewModel">
+
+    <ScrollViewer>
+        <StackPanel MaxWidth="820" HorizontalAlignment="Left" Spacing="12">
+
+            <!-- ── Progress: shared by every operation on this page ────────── -->
+            <StackPanel Spacing="6" IsVisible="{Binding Busy}">
+                <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressPercent}" IsIndeterminate="False"
+                             Height="10" IsVisible="{Binding ProgressVisible}"/>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <TextBlock Text="{Binding Activity}" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding TimeRemaining}" Opacity="0.8"/>
+                    <TextBlock Text="{Binding TransferRate}" Opacity="0.8"/>
+                    <TextBlock Text="{Binding RetryCount}" Opacity="0.8"/>
+                </StackPanel>
+                <Button x:Name="Cancel" Content="Cancel" Command="{Binding CancelCommand}"/>
+            </StackPanel>
+
+            <!-- ── Read ──────────────────────────────────────────────────── -->
+            <Expander IsExpanded="True" Header="Read from the PCM" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="10" Margin="0,8,0,0">
+                    <TextBlock TextWrapping="Wrap" Opacity="0.8">
+                        <Run Text="Reads the PCM's full contents into the open project's reads folder, with a dated name, and "/>
+                        <Run Text="checks them before saving. The Tune page finds the newest read on its own."/>
+                    </TextBlock>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="Read" Content="Read the PCM" Command="{Binding ReadCommand}" IsEnabled="{Binding ReadReady}"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding LastReadFile}" Opacity="0.75" TextWrapping="Wrap"
+                               IsVisible="{Binding LastReadFile, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                </StackPanel>
+            </Expander>
+
+            <!-- ── Verify and write ──────────────────────────────────────── -->
+            <Expander IsExpanded="True" Header="Verify and write" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="10" Margin="0,8,0,0">
+                    <TextBlock Text="File from the project" Opacity="0.7"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ComboBox x:Name="Files" ItemsSource="{Binding ProjectFiles}" SelectedItem="{Binding SelectedFile}"
+                                  MinWidth="520" HorizontalAlignment="Left">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ReadWriteViewModel+ProjectBin">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding Folder}" Opacity="0.6"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Button x:Name="RefreshFiles" Content="Refresh" Command="{Binding RefreshFilesCommand}" VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="CheckChecksums" Content="Check file checksums" Command="{Binding CheckChecksumsCommand}"
+                                IsEnabled="{Binding CheckReady}"/>
+                        <Button x:Name="Verify" Content="Verify against the PCM" Command="{Binding VerifyCommand}"
+                                IsEnabled="{Binding VerifyReady}"/>
+                    </StackPanel>
+
+                    <TextBlock Text="Write to the PCM" Opacity="0.85" Margin="0,6,0,0"/>
+                    <ComboBox x:Name="WriteTypes" ItemsSource="{Binding WriteChoices}" SelectedItem="{Binding SelectedWriteType}"
+                              MinWidth="520" HorizontalAlignment="Left">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ReadWriteViewModel+WriteChoice">
+                                <TextBlock Text="{Binding Label}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock TextWrapping="Wrap" Opacity="0.7">
+                        Writes go through PCM Hammer's write manager with all of its checks and confirmations; nothing here
+                        skips them. A write asks first whether the PCM has been powered on for ten seconds.
+                    </TextBlock>
+                    <Button x:Name="Write" Content="Write to the PCM" Command="{Binding WriteCommand}" IsEnabled="{Binding WriteReady}"/>
+
+                    <TextBlock Text="{Binding Status}" Opacity="0.75" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Expander>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

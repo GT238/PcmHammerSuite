@@ -1,0 +1,69 @@
+using Avalonia.Controls;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using PcmSuite.App.Services;
+
+namespace PcmSuite.App.Pages.ReadWrite;
+
+/// <summary>
+/// The Read and write page's view: the decisions live in <see cref="ReadWriteViewModel"/>; this only supplies the things
+/// a view can do - marshal to the UI thread, show the yes/no dialog, and show a save dialog if a read cannot be written
+/// where it was asked to. The hooks look the window up when they are actually called, so they work whenever the page is
+/// on screen and need no setup races.
+/// </summary>
+public partial class ReadWritePage : UserControl
+{
+    public ReadWritePage()
+    {
+        this.InitializeComponent();
+        this.DataContextChanged += (_, _) => this.WireHooks();
+    }
+
+    /// <summary>The view model this page shows.</summary>
+    public ReadWriteViewModel ViewModel => (ReadWriteViewModel)this.DataContext!;
+
+    private void WireHooks()
+    {
+        if (this.DataContext is not ReadWriteViewModel viewModel)
+        {
+            return;
+        }
+
+        // Progress arrives from the engines' working threads; the properties must change on the UI thread.
+        viewModel.UiInvoke = action => Dispatcher.UIThread.InvokeAsync(action).GetTask();
+
+        viewModel.PromptYesNo = async (title, message) =>
+        {
+            Window? window = TopLevel.GetTopLevel(this) as Window;
+            if (window == null)
+            {
+                return false;
+            }
+
+            QuestionWindow question = new QuestionWindow(title, message);
+            return await question.ShowDialog<bool>(window);
+        };
+
+        viewModel.PickSavePath = async () =>
+        {
+            Window? window = TopLevel.GetTopLevel(this) as Window;
+            if (window == null)
+            {
+                return null;
+            }
+
+            var options = new FilePickerSaveOptions
+            {
+                Title = "Save the read as",
+                SuggestedFileName = "PCM_Read.bin",
+                FileTypeChoices = new[]
+                {
+                    new FilePickerFileType("PCM image") { Patterns = new[] { "*.bin" } },
+                },
+            };
+
+            var file = await window.StorageProvider.SaveFilePickerAsync(options);
+            return file?.Path.LocalPath;
+        };
+    }
+}

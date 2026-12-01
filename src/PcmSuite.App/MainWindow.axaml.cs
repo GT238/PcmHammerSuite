@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Threading;
+using PcmSuite.App.Pages.ReadWrite;
 using PcmSuite.App.Pages.Vehicle;
 using PcmSuite.App.Services;
 using PcmSuite.Tuning.Core.Models;
@@ -17,9 +18,6 @@ public partial class MainWindow : Window
 {
     private static readonly Dictionary<string, (string Title, string Plan)> Pages = new()
     {
-        ["readwrite"] = ("Read and write",
-            "Read the PCM into the project, write a tune from the project back to it, and verify. Built on PCM Hammer's read and " +
-            "write managers and its kernels. Logging pauses on its own while these run."),
         ["log"] = ("Log",
             "Choose parameters, watch them live, record a drive into the project. Built on PCM Hammer's logging engine."),
         ["tune"] = ("Tune",
@@ -34,6 +32,7 @@ public partial class MainWindow : Window
     private readonly BusLease busLease;
     private readonly ProjectService projects;
     private readonly VehicleViewModel vehicle;
+    private readonly ReadWriteViewModel readWrite;
 
     // The XAML runtime loader and the designer construct with no arguments; the app itself passes the real services (see
     // App.OnFrameworkInitializationCompleted). Nothing built here is ever shown.
@@ -48,6 +47,7 @@ public partial class MainWindow : Window
         this.busLease = busLease;
         this.projects = projects;
         this.vehicle = new VehicleViewModel(log, connection, busLease, projects);
+        this.readWrite = new ReadWriteViewModel(log, connection, busLease, projects);
 
         this.InitializeComponent();
         this.BuildText.Text = $"Version {BuildInfo.Version} · PCM Hammer {BuildInfo.HammerCommit} · Tuner {BuildInfo.TunerCommit} · " +
@@ -70,6 +70,9 @@ public partial class MainWindow : Window
     /// <summary>The Vehicle page, the first one built (section 5.1 of the plan).</summary>
     private VehiclePage MakeVehiclePage() => new VehiclePage { DataContext = this.vehicle };
 
+    /// <summary>The Read and write page (section 5.2 of the plan).</summary>
+    private ReadWritePage MakeReadWritePage() => new ReadWritePage { DataContext = this.readWrite };
+
     /// <summary>The status line follows the services wherever the change came from (engines can be off the UI thread).</summary>
     private void OnServicesChanged() => Dispatcher.UIThread.Post(this.UpdateStatusLine);
 
@@ -91,6 +94,12 @@ public partial class MainWindow : Window
         if (key == "vehicle")
         {
             this.Page.Content = this.MakeVehiclePage();
+            return;
+        }
+
+        if (key == "readwrite")
+        {
+            this.Page.Content = this.MakeReadWritePage();
             return;
         }
 
