@@ -81,14 +81,21 @@ public partial class MainWindow : Window
 
     private void OnNavigate(object? sender, SelectionChangedEventArgs e)
     {
-        if (this.Navigation.SelectedItem is not ListBoxItem { Tag: string key } || !Pages.TryGetValue(key, out var page))
+        if (this.Navigation.SelectedItem is not ListBoxItem { Tag: string key })
         {
             return;
         }
 
+        // The Vehicle page is real (section 5.1); the rest are placeholders described in the dictionary. Checked before
+        // the dictionary, because "vehicle" is not in it.
         if (key == "vehicle")
         {
             this.Page.Content = this.MakeVehiclePage();
+            return;
+        }
+
+        if (!Pages.TryGetValue(key, out var page))
+        {
             return;
         }
 

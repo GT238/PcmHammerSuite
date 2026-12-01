@@ -1,0 +1,63 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
+using PcmSuite.App;
+using PcmSuite.App.Services;
+using Xunit;
+
+namespace PcmSuite.App.Tests;
+
+/// <summary>
+/// The shell's own navigation: it opens on the Vehicle page, and coming back to Vehicle after another page shows the
+/// Vehicle page again - not the previous page's content, which is exactly what went wrong once the placeholder
+/// dictionary stopped mentioning Vehicle.
+/// </summary>
+[Collection("scratch folders")]
+public class MainWindowTests : IDisposable
+{
+    private readonly string? oldData;
+    private readonly string? oldDocs;
+
+    public MainWindowTests()
+    {
+        // The shell builds a ProjectService even in its parameterless constructor; point it at a scratch folder.
+        this.oldData = Environment.GetEnvironmentVariable("PCMSUITE_DATA");
+        this.oldDocs = Environment.GetEnvironmentVariable("PCMSUITE_DOCS");
+        string scratch = Path.Combine(Path.GetTempPath(), "PcmSuiteAppTests", Guid.NewGuid().ToString("N"));
+        Environment.SetEnvironmentVariable("PCMSUITE_DATA", Path.Combine(scratch, "data"));
+        Environment.SetEnvironmentVariable("PCMSUITE_DOCS", Path.Combine(scratch, "docs"));
+    }
+
+    public void Dispose()
+    {
+        Environment.SetEnvironmentVariable("PCMSUITE_DATA", this.oldData);
+        Environment.SetEnvironmentVariable("PCMSUITE_DOCS", this.oldDocs);
+    }
+
+    [Fact]
+    public void TheShell_OpensOnTheVehiclePage_AndShowsItAgain_WhenYouComeBack()
+    {
+        _ = HeadlessUi.Session;
+
+        (string? Startup, string Away, string Back) shown = HeadlessUi.Session.Dispatch(
+            () =>
+            {
+                MainWindow window = new MainWindow();
+                window.Show();
+                ListBox navigation = window.Navigation;
+                string startup = window.Page.Content?.GetType().Name ?? "(nothing)";
+
+                navigation.SelectedIndex = 1;    // Read and write
+                string away = window.Page.Content?.GetType().Name ?? "(nothing)";
+                navigation.SelectedIndex = 0;    // Vehicle again
+                string back = window.Page.Content?.GetType().Name ?? "(nothing)";
+
+                window.Close();
+                return (startup, away, back);
+            },
+            CancellationToken.None).GetAwaiter().GetResult();
+
+        Assert.Equal("VehiclePage", shown.Startup);
+        Assert.Equal("StackPanel", shown.Away);       // the Read-and-write placeholder
+        Assert.Equal("VehiclePage", shown.Back);
+    }
+}
