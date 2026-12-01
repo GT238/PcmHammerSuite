@@ -336,23 +336,26 @@ public partial class VehicleViewModel : ObservableObject
 
         Response<string> serial = await vehicle.QuerySerial();
         this.Serial = hardware != PcmHacking.PcmType.BlackBox && serial.Status == ResponseStatus.Success
-            ? serial.Value
+            ? Reported(serial.Value)
             : NotReported;
 
         bool hardwareHasNoBcc = hardware == PcmHacking.PcmType.P04 || hardware == PcmHacking.PcmType.P04_Early ||
                                 hardware == PcmHacking.PcmType.P08;
         Response<string> bcc = await vehicle.QueryBCC();
-        this.Bcc = !hardwareHasNoBcc && bcc.Status == ResponseStatus.Success ? bcc.Value : NotReported;
+        this.Bcc = !hardwareHasNoBcc && bcc.Status == ResponseStatus.Success ? Reported(bcc.Value) : NotReported;
 
         Response<string> mec = await vehicle.QueryMEC();
-        this.Mec = mec.Status == ResponseStatus.Success ? mec.Value : NotReported;
+        this.Mec = mec.Status == ResponseStatus.Success ? Reported(mec.Value) : NotReported;
 
         Response<string> voltage = await vehicle.QueryVoltage();
-        this.Voltage = voltage.Status == ResponseStatus.Success ? voltage.Value + " V" : NotReported;
+        this.Voltage = voltage.Status == ResponseStatus.Success ? Reported(voltage.Value) + " V" : NotReported;
 
         // The header carries the type, so the section can stay closed and still say what is connected.
         this.VehicleDetailsHeaderText = "This vehicle's PCM — " + (os.Status == ResponseStatus.Success ? this.PcmType : "not read");
     }
+
+    /// <summary>An answer of success with nothing in it is still shown, not silently blank.</summary>
+    internal static string Reported(string value) => string.IsNullOrWhiteSpace(value) ? NotReported : value;
 
     private void ClearIdentity()
     {

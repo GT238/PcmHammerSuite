@@ -91,6 +91,16 @@ public class VehicleViewModelTests : IDisposable
     }
 
     [Fact]
+    public void AnEmptyAnswer_ShowsAsNotReported_NotAsABlankLine()
+    {
+        // Asked and answered with nothing: "(not reported)", which is deliberately not the "(not read yet)" of a page
+        // whose PCM has not been asked at all.
+        Assert.Equal("(not reported)", PcmSuite.App.Pages.Vehicle.VehicleViewModel.Reported(string.Empty));
+        Assert.Equal("(not reported)", PcmSuite.App.Pages.Vehicle.VehicleViewModel.Reported("   "));
+        Assert.Equal("12212156", PcmSuite.App.Pages.Vehicle.VehicleViewModel.Reported("12212156"));
+    }
+
+    [Fact]
     public async Task Disconnect_ClosesTheConnection_AndClearsWhatTheVehicleSaid()
     {
         VehicleViewModel viewModel = await this.ConnectedViewModel();
