@@ -291,4 +291,25 @@ public class LogViewModelTests : IDisposable
         extra.Enabled = true;
         Assert.Contains(extra, viewModel.LiveRows);
     }
+
+    [Fact]
+    public async Task TheChart_IsNotControlledByTheZoomFlag()
+    {
+        (AppLog _, LogViewModel viewModel) = await LogViewModelTests.ConnectedAndPrepared();
+
+        foreach (ParameterRow row in viewModel.ParameterRows)
+        {
+            row.Enabled = false;
+        }
+
+        Assert.Empty(viewModel.ChartedSeries);
+
+        // Tick one with its zoom marker off: it is traced anyway.
+        ParameterRow traced = viewModel.ParameterRows[0];
+        traced.Zoom = false;
+        traced.Enabled = true;
+
+        ChartSeries series = Assert.Single(viewModel.ChartedSeries);
+        Assert.Equal(traced.Name, series.Name);
+    }
 }

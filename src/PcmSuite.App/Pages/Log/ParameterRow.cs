@@ -5,9 +5,9 @@ namespace PcmSuite.App.Pages.Log;
 
 /// <summary>
 /// One row in the parameter list: a PID the connected PCM supports, with whether it is logged (<see cref="Enabled"/>),
-/// whether it is charted (<see cref="Zoom"/>), and which units it is logged in. Turned into the shared
-/// <see cref="LogColumn"/> the logging engine consumes, so the heavy lifting stays in PcmLibrary. The <see cref="Value"/>
-/// is the live reading, filled in as rows arrive.
+/// the zoom marker carried by profiles (<see cref="Zoom"/> - PCM Hammer's big-readout flag, not a chart setting), and
+/// which units it is logged in. Turned into the shared <see cref="LogColumn"/> the logging engine consumes, so the heavy
+/// lifting stays in PcmLibrary. The <see cref="Value"/> is the live reading, filled in as rows arrive.
 /// </summary>
 public sealed partial class ParameterRow : ObservableObject
 {

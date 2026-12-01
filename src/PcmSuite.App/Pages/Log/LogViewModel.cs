@@ -176,6 +176,8 @@ public partial class LogViewModel : ObservableObject
 
     private void RebuildChartSeries()
     {
+        // The chart traces every ticked parameter. It deliberately ignores ParameterRow.Zoom: that flag is PCM Hammer's
+        // big-readout marker, carried through profiles, and has nothing to do with which traces are drawn.
         List<ChartSeries> series = new List<ChartSeries>();
         this.seriesByParameterId = new Dictionary<string, ChartSeries>();
         int charted = 0;
