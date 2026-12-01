@@ -1,0 +1,105 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:logger="using:PCMLoggerAvalonia.ViewModels"
+             x:Class="PcmSuite.SetupView">
+
+    <UserControl.Styles>
+        <Style Selector="Border.section">
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlElevationBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="14"/>
+        </Style>
+        <Style Selector="TextBlock.heading">
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="TextBlock.note">
+            <Setter Property="Opacity" Value="0.7"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid>
+        <ScrollViewer>
+            <StackPanel Spacing="14" Margin="12" MaxWidth="980" HorizontalAlignment="Left">
+
+                <!-- Interface: one connection for Flash and Logger -->
+                <Border Classes="section">
+                    <StackPanel Spacing="10">
+                        <TextBlock Classes="heading" Text="Interface"/>
+                        <TextBlock Classes="note"
+                                   Text="Connect once. The Flash and Logger tabs both use this connection; only one of them talks to the PCM at a time (going to Flash stops the Logger)."/>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="Connected:" VerticalAlignment="Center" Opacity="0.7"/>
+                            <TextBlock x:Name="InterfaceText" Text="Not connected" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <WrapPanel>
+                            <Button x:Name="ConnectButton" Content="Connect..." Click="OnConnect" Margin="0,0,8,6"
+                                    ToolTip.Tip="Choose and open the interface with PCM Hammer's device picker (it remembers the last one)"/>
+                            <Button x:Name="DisconnectButton" Content="Disconnect" Click="OnDisconnect" Margin="0,0,8,6"/>
+                            <Button x:Name="ReinitializeButton" Content="Re-initialize interface" Click="OnReinitialize" Margin="0,0,8,6"
+                                    ToolTip.Tip="Start the interface again without choosing it again, for example after it stopped answering"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Projects: where they live, and which one is open -->
+                <Border Classes="section">
+                    <StackPanel Spacing="10">
+                        <TextBlock Classes="heading" Text="Projects"/>
+                        <TextBlock Classes="note"
+                                   Text="One folder per vehicle. While a project is open, Flash saves reads in its reads folder and opens BINs from it, the Logger records into its logs folder, and the Tuner saves its edits there. The projects folder also holds the XDF library and the Reference BINs."/>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="Projects folder:" VerticalAlignment="Center" Opacity="0.7"/>
+                            <TextBlock x:Name="FolderText" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <WrapPanel>
+                            <Button Content="Change folder..." Click="OnChangeFolder" Margin="0,0,8,6"
+                                    ToolTip.Tip="Keep projects somewhere else. Projects already made stay where they are."/>
+                            <Button x:Name="StandardFolderButton" Content="Use the standard folder" Click="OnStandardFolder" Margin="0,0,8,6"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="FolderMessage" Classes="note" IsVisible="False"/>
+                        <!-- The Tuner's own projects page: open, new, open a folder, close the current project -->
+                        <ContentControl x:Name="ProjectsHost" MinHeight="260" MaxHeight="460"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Logger: the settings from its Configuration tab that are not the connection or the log folder -->
+                <Border Classes="section" x:Name="LoggerSection" x:DataType="logger:MainWindowViewModel">
+                    <StackPanel Spacing="10">
+                        <TextBlock Classes="heading" Text="Logger"/>
+                        <TextBlock Text="Show these pages on the Logger tab:" Opacity="0.7"/>
+                        <WrapPanel>
+                            <CheckBox Content="Dashboard" IsChecked="{Binding ShowDashboard}" Margin="0,0,18,0"/>
+                            <CheckBox Content="Monitors" IsChecked="{Binding ShowMonitors}" Margin="0,0,18,0"/>
+                            <CheckBox Content="PIDs" IsChecked="{Binding ShowPids}" Margin="0,0,18,0"/>
+                            <CheckBox Content="Zoom" IsChecked="{Binding ShowZoom}" Margin="0,0,18,0"
+                                      ToolTip.Tip="Big readout of the parameters flagged Zoom on the Parameters page"/>
+                            <CheckBox Content="Debug" IsChecked="{Binding ShowDebug}" Margin="0,0,18,0"/>
+                        </WrapPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="Theme" VerticalAlignment="Center"/>
+                            <ComboBox ItemsSource="{Binding ThemeOptions}" SelectedItem="{Binding SelectedTheme}" MinWidth="120"/>
+                        </StackPanel>
+                        <CheckBox Content="Start logging as soon as the Logger connects (when parameters are chosen)"
+                                  IsChecked="{Binding AutoStartLogging}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Flash: PCM Hammer's own settings window -->
+                <Border Classes="section">
+                    <StackPanel Spacing="10">
+                        <TextBlock Classes="heading" Text="Flash"/>
+                        <TextBlock Classes="note"
+                                   Text="PCM Hammer's own settings: whether to keep the device choice, and where and when it saves its results and debug logs."/>
+                        <Button Content="PCM Hammer settings..." Click="OnFlashSettings" HorizontalAlignment="Left"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Pages opened from the projects page (new project, questions) show over this one -->
+        <Grid x:Name="OverlayLayer" IsVisible="False"/>
+    </Grid>
+</UserControl>

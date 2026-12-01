@@ -46,7 +46,8 @@
                     BorderThickness="0,0,1,0"
                     Padding="12,4">
                 <StackPanel Spacing="8">
-                    <GroupBox Header="Device">
+                    <!-- In the suite the interface is connected on Setup and handed to Flash, so PCM Hammer's Device panel is not shown. -->
+                    <GroupBox Header="Device" IsVisible="False">
                         <StackPanel Spacing="5">
                             <Button Content="_Select Device" Command="{Binding SelectDeviceCommand}" HorizontalAlignment="Stretch"/>
                             <Button Content="Re-_Initialize Device" Command="{Binding ReInitializeDeviceCommand}" HorizontalAlignment="Stretch"/>

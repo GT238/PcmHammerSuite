@@ -16,16 +16,19 @@ namespace PcmSuite;
 /// </summary>
 public partial class MainWindow : Window
 {
-    private const int FlashTab = 0;
-    private const int LoggerTab = 1;
-    private const int TuneTab = 2;
-    private const int HelpTab = 4;
+    private const int SetupTab = 0;
+    private const int FlashTab = 1;
+    private const int LoggerTab = 2;
+    private const int TuneTab = 3;
+    private const int HelpTab = 5;
 
     private readonly PCMHammerAvalonia.ViewModels.MainWindowViewModel flash = new();
-    private readonly PCMLoggerAvalonia.ViewModels.MainWindowViewModel logger = new();
+
+    // The Logger's connection and settings are managed here (Setup), so its Connect button and Configuration tab are hidden.
+    private readonly PCMLoggerAvalonia.ViewModels.MainWindowViewModel logger = new() { IsHostManaged = true };
     private readonly SuiteConnection connection;
 
-    private int currentTab = FlashTab;
+    private int currentTab = SetupTab;
     private bool switching;
 
     // A BIN or XDF given on the command line (for example "Open with" from Explorer), opened in the Tuner at start.
@@ -94,6 +97,9 @@ public partial class MainWindow : Window
             LogFolderProvider = () => this.logger.LogFolder,
             LiveSource = new LoggerLiveSource(this.logger),
             ProfilesFolderProvider = () => Tune.LogProfileCatalog.SharedFolder,
+
+            // Projects are chosen on Setup, so the Tuner's menu leaves out its Project section.
+            ShowProjectControls = false,
         };
 
         // One profile folder for the Logger and the Tune tab: put the tuning profiles that ship with PcmSuite into
@@ -116,6 +122,14 @@ public partial class MainWindow : Window
 
         this.tuneView = new Tune.TuneView { DataContext = this.tune };
         this.TuneHost.Content = this.tuneView;
+        this.SetupHost.Content = new SetupView(
+            this.connection,
+            this.tune,
+            this.logger,
+            this.ConnectFromSetupAsync,
+            this.DisconnectFromSetupAsync,
+            this.ReinitializeFromSetupAsync,
+            () => this.flash.SettingsCommand.ExecuteAsync(null));
         this.helpView = new HelpView(SuiteHelp.Topics(), SuiteHelp.Tasks());
         this.HelpHost.Content = this.helpView;
         this.LogsHost.Content = new LogsView("PcmSuite");
@@ -302,18 +316,16 @@ public partial class MainWindow : Window
         return string.Empty;
     }
 
-    private async void OnConnectionButton(object? sender, RoutedEventArgs e)
+    private async Task ConnectFromSetupAsync()
     {
-        if (this.connection.Device == null)
+        if (await this.connection.ConnectAsync())
         {
-            if (await this.connection.ConnectAsync())
-            {
-                this.ShellStatus.Text = $"Connected: {this.connection.Description}. " + await this.HandOverAsync(this.currentTab);
-            }
-
-            return;
+            this.ShellStatus.Text = $"Connected: {this.connection.Description}. The Flash and Logger tabs use this connection.";
         }
+    }
 
+    private async Task DisconnectFromSetupAsync()
+    {
         if (this.flash.IsOperationRunning)
         {
             this.ShellStatus.Text = "A flash operation is running. Wait for it to finish, or Cancel it, before disconnecting.";
@@ -322,6 +334,27 @@ public partial class MainWindow : Window
 
         await this.DisconnectAllAsync();
         this.ShellStatus.Text = "Interface disconnected.";
+    }
+
+    /// <summary>Take the interface back from the screens, start it again, and leave it for the next tab to pick up.</summary>
+    private async Task ReinitializeFromSetupAsync()
+    {
+        if (this.flash.IsOperationRunning)
+        {
+            this.ShellStatus.Text = "A flash operation is running. Wait for it to finish, or Cancel it, first.";
+            return;
+        }
+
+        if (this.logger.IsConnected)
+        {
+            await this.logger.ToggleConnectionCommand.ExecuteAsync(null);
+        }
+
+        this.loggerInBackground = false;
+        this.flash.ReleaseDevice();
+        this.ShellStatus.Text = await this.connection.ReinitializeAsync()
+            ? $"{this.connection.Description} re-initialized."
+            : $"{this.connection.Description} did not answer. Check the cable and power, or Disconnect and Connect again.";
     }
 
     /// <summary>Stop the Logger, let Flash go, then close the interface.</summary>
@@ -338,18 +371,9 @@ public partial class MainWindow : Window
         this.connection.Disconnect();
     }
 
-    private void ShowConnection()
-    {
-        this.ConnectionText.Text = this.connection.Description;
-        this.ConnectionButton.Content = this.connection.Device == null ? "Connect..." : "Disconnect";
-    }
+    private void ShowConnection() => this.ConnectionText.Text = this.connection.Description;
 
-    private async void OnProjects(object? sender, RoutedEventArgs e)
-    {
-        // The projects page belongs to the Tuner: show it there.
-        this.Tabs.SelectedIndex = TuneTab;
-        await this.tuneView.ShowProjectsAsync();
-    }
+    private void OnSetup(object? sender, RoutedEventArgs e) => this.Tabs.SelectedIndex = SetupTab;
 
     /// <summary>
     /// Can the flasher find any kernel: a Kernel-*.bin beside the exe or in its Kernels folder (where PCM Hammer's loader looks
@@ -376,14 +400,14 @@ public partial class MainWindow : Window
         if (tab == FlashTab && this.flashFileHint != null)
         {
             string hint = $"Ready to flash {Path.GetFileName(this.flashFileHint)}: Write PCM uses it (no file picker)." +
-                          (this.connection.Device == null ? " Connect the interface first (top left)." : string.Empty);
+                          (this.connection.Device == null ? " Connect the interface on Setup first." : string.Empty);
             this.flashFileHint = null;
             return hint;
         }
 
         if (this.connection.Device == null && tab is FlashTab or LoggerTab)
         {
-            return "Connect the interface (top left) to use it here.";
+            return "Connect the interface on Setup to use it here.";
         }
 
         return tab switch

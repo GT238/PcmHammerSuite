@@ -4,34 +4,31 @@
         Icon="avares://PcmSuite/Assets/PcmSuite.ico"
         Title="PCM Suite (prototype)" Width="1920" Height="1080" WindowStartupLocation="CenterScreen">
     <DockPanel>
-        <!-- What every tab shares: one interface connection and one project. -->
-        <Border DockPanel.Dock="Top" Padding="10,6" BorderThickness="0,0,0,1"
+        <!-- What every tab shares, at a glance. Setup is where it is changed. -->
+        <Border DockPanel.Dock="Top" Padding="10,4" BorderThickness="0,0,0,1"
                 BorderBrush="{DynamicResource ControlElevationBorderBrush}">
             <DockPanel LastChildFill="False">
                 <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="6">
                     <TextBlock Text="Interface:" VerticalAlignment="Center" Opacity="0.7"/>
-                    <TextBlock x:Name="ConnectionText" Text="Not connected" FontWeight="SemiBold" VerticalAlignment="Center"
-                               Margin="0,0,4,0"/>
-                    <Button x:Name="ConnectionButton" Content="Connect..." Click="OnConnectionButton"
-                            ToolTip.Tip="Choose and open the interface once; the Flash and Logger tabs both use this connection"/>
-                </StackPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+                    <TextBlock x:Name="ConnectionText" Text="Not connected" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <TextBlock Text="·" VerticalAlignment="Center" Opacity="0.5" Margin="6,0"/>
                     <TextBlock Text="Project:" VerticalAlignment="Center" Opacity="0.7"/>
-                    <TextBlock x:Name="ProjectText" Text="None" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                    <Button Content="Projects..." Click="OnProjects"
-                            ToolTip.Tip="Open, create or switch the project: Flash reads, Logger recordings and the Tuner's BINs all go in its folder"/>
+                    <TextBlock x:Name="ProjectText" Text="None" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </StackPanel>
+                <Button DockPanel.Dock="Right" Content="Setup" Click="OnSetup" Padding="10,2"
+                        ToolTip.Tip="Connect the interface, choose the project and its folder, and the Logger and Flash settings"/>
             </DockPanel>
         </Border>
 
         <!-- Shell status: what the last hand-off or connection change did. -->
         <Border DockPanel.Dock="Bottom" Padding="10,4" BorderThickness="0,1,0,0"
                 BorderBrush="{DynamicResource ControlElevationBorderBrush}">
-            <TextBlock x:Name="ShellStatus" Text="Connect the interface once (top left); the Flash and Logger tabs share it."
+            <TextBlock x:Name="ShellStatus" Text="Connect the interface on Setup; the Flash and Logger tabs share it."
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
         </Border>
 
         <TabControl x:Name="Tabs" SelectionChanged="OnTabChanged">
+            <TabItem Header="Setup"><ContentControl x:Name="SetupHost"/></TabItem>
             <TabItem>
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal" Spacing="8">

@@ -11,7 +11,7 @@ namespace PcmSuite;
 /// hooks: they use it, and let it go without closing it. Only the suite closes it. One screen at a time talks through it; the
 /// shell makes sure of that when tabs change.
 /// </summary>
-internal sealed class SuiteConnection
+public sealed class SuiteConnection
 {
     private readonly Window owner;
     private readonly Action<string> report;
@@ -69,6 +69,22 @@ internal sealed class SuiteConnection
         this.Enable4x = picker.Enable4xReadWrite;
         this.Changed?.Invoke();
         return true;
+    }
+
+    /// <summary>
+    /// Start the open interface again without choosing it again (for example after it stopped answering). The shell first makes sure
+    /// no screen is using it. False if it does not come back; it stays open either way.
+    /// </summary>
+    public async Task<bool> ReinitializeAsync()
+    {
+        if (this.Device == null)
+        {
+            return false;
+        }
+
+        bool ok = await this.Device.Initialize();
+        this.Changed?.Invoke();
+        return ok;
     }
 
     /// <summary>Close the interface. The shell first makes sure no screen is still using it.</summary>
