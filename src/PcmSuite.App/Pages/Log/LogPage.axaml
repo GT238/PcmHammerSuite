@@ -37,7 +37,16 @@
                             profiles appear there too.
                         </TextBlock>
                         <ComboBox x:Name="ProfileList" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}"
-                                  MinWidth="300" HorizontalAlignment="Left"/>
+                                  MinWidth="300" HorizontalAlignment="Left">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="model:LogProfileInfo">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding CountText}" Opacity="0.6"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <Button x:Name="ApplyProfile" Content="Apply" Command="{Binding ApplyProfileCommand}"/>
                             <Button x:Name="RefreshProfiles" Content="Refresh" Command="{Binding RefreshProfilesCommand}"/>
@@ -55,12 +64,12 @@
                     <StackPanel Spacing="10" Margin="0,8,0,0">
                         <TextBlock Text="Click a parameter's name to tick or un-tick it; the chart plots the zoomed ones."
                                    Opacity="0.7" TextWrapping="Wrap"/>
-                        <TextBox x:Name="Filter" Text="{Binding FilterText}" Width="380" HorizontalAlignment="Left"/>
-                        <ListBox x:Name="ParameterList" ItemsSource="{Binding ParameterRows}" Height="380">
+                        <TextBox x:Name="Filter" Text="{Binding FilterText}" Width="380" HorizontalAlignment="Left"
+                                 Watermark="Type to filter the parameters"/>
+                        <ListBox x:Name="ParameterList" ItemsSource="{Binding VisibleRows}" Height="380">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:ParameterRow">
-                                    <Grid ColumnDefinitions="30,30,*,180,50" Margin="1"
-                                          IsVisible="{Binding MatchesFilter}">
+                                    <Grid ColumnDefinitions="30,30,*,180,50" Margin="1">
                                         <CheckBox Grid.Column="0" IsChecked="{Binding Enabled}"/>
                                         <CheckBox Grid.Column="1" IsChecked="{Binding Zoom}"
                                                   ToolTip.Tip="Chart this parameter"/>

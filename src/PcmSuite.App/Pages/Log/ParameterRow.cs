@@ -39,10 +39,6 @@ public sealed partial class ParameterRow : ObservableObject
     [ObservableProperty]
     public partial string SelectedUnit { get; set; }
 
-    private bool matchesFilter = true;
-    /// <summary>False while the search box hides this row.</summary>
-    public bool MatchesFilter { get => this.matchesFilter; set => this.SetProperty(ref this.matchesFilter, value); }
-
     private string value = "--";
     /// <summary>The live reading, updated as rows arrive from the PCM.</summary>
     public string Value { get => this.value; set => this.SetProperty(ref this.value, value); }

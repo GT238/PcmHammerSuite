@@ -112,28 +112,15 @@ public class LogViewModelTests : IDisposable
     [Fact]
     public async Task Prepare_WithNothingKnown_AsksThePcm_AndListsItsParameters()
     {
-        (AppLog log, ConnectionService connection, BusLease lease, ProjectService projects) = MakeServices();
-        Assert.True(await connection.ConnectAsync(MockSelection()));
-        LogViewModel viewModel = new LogViewModel(log, connection, lease, projects);
+        (AppLog _, LogViewModel viewModel) = await LogViewModelTests.ConnectedAndPrepared();
 
-        try
-        {
-            await viewModel.PrepareCommand.ExecuteAsync(null);
-
-            Assert.True(viewModel.IsPrepared, "status: " + viewModel.Status);
-            Assert.Contains("12593358", viewModel.OsidText);    // what the mock PCM answers
-            Assert.NotEmpty(viewModel.ParameterRows);
-            Assert.NotEmpty(viewModel.Profiles);                // the shared folder was seeded from the bundled profiles
-            Assert.False(viewModel.PrepareReady);               // already prepared
-            Assert.Contains("parameters", viewModel.Status);
-        }
-        finally
-        {
-            Directory.CreateDirectory(this.scratch);
-            File.WriteAllText(
-                Path.Combine(this.scratch, "prepare-debug.txt"),
-                "status: " + viewModel.Status + "\n\nlog:\n" + string.Join("\n", log.Entries.Select(e => (e.IsDebug ? "[dbg] " : "") + e.Message)));
-        }
+        Assert.True(viewModel.IsPrepared, viewModel.Status);
+        Assert.Contains("12593358", viewModel.OsidText);    // what the mock PCM answers
+        Assert.NotEmpty(viewModel.ParameterRows);
+        Assert.Contains(viewModel.Profiles, profile => profile.Name == "Overview");    // seeded from the bundled files
+        Assert.Equal(viewModel.Profiles.Count, viewModel.Profiles.Select(p => p.Name).Distinct().Count());
+        Assert.False(viewModel.PrepareReady);               // already prepared
+        Assert.Contains("parameters", viewModel.Status);
     }
 
     [Fact]
@@ -219,6 +206,24 @@ public class LogViewModelTests : IDisposable
         await Task.Delay(2000);    // the mock cannot carry the session: the loop fails and lets the registration go
         Assert.False(viewModel.IsLogging);
         Assert.False(lease.HasRegisteredLogging);
+    }
+
+    [Fact]
+    public async Task TheFilter_ShowsOnlyTheMatchingParameters()
+    {
+        (AppLog _, LogViewModel viewModel) = await LogViewModelTests.ConnectedAndPrepared();
+        Assert.NotEmpty(viewModel.VisibleRows);
+
+        viewModel.FilterText = "ECT";
+
+        Assert.NotEmpty(viewModel.VisibleRows);
+        Assert.All(viewModel.VisibleRows, row =>
+            Assert.True(row.Name.Contains("ECT", StringComparison.OrdinalIgnoreCase) ||
+                        row.Id.Contains("ECT", StringComparison.OrdinalIgnoreCase),
+                        "'" + row.Name + "' does not match the filter"));
+
+        viewModel.FilterText = string.Empty;
+        Assert.Equal(viewModel.ParameterRows.Count, viewModel.VisibleRows.Count);
     }
 
     [Fact]

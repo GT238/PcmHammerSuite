@@ -104,6 +104,9 @@ public partial class LogViewModel : ObservableObject
 
     public System.Collections.ObjectModel.ObservableCollection<ParameterRow> ParameterRows { get; } = new();
 
+    /// <summary>The rows the list shows: ParameterRows filtered by the search box.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<ParameterRow> VisibleRows { get; } = new();
+
     [ObservableProperty]
     public partial string FilterText { get; set; } = string.Empty;
 
@@ -111,11 +114,16 @@ public partial class LogViewModel : ObservableObject
 
     private void ApplyFilter()
     {
+        // The list binds to the filtered set: hiding rows inside their containers leaves gaps behind.
+        this.VisibleRows.Clear();
         foreach (ParameterRow row in this.ParameterRows)
         {
-            row.MatchesFilter = this.FilterText.Length == 0 ||
-                                row.Name.Contains(this.FilterText, StringComparison.OrdinalIgnoreCase) ||
-                                row.Id.Contains(this.FilterText, StringComparison.OrdinalIgnoreCase);
+            if (this.FilterText.Length == 0 ||
+                row.Name.Contains(this.FilterText, StringComparison.OrdinalIgnoreCase) ||
+                row.Id.Contains(this.FilterText, StringComparison.OrdinalIgnoreCase))
+            {
+                this.VisibleRows.Add(row);
+            }
         }
     }
 
