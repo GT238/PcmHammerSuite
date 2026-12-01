@@ -1,0 +1,33 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="PcmSuite.App.MainWindow"
+        Icon="avares://PcmSuiteApp/Assets/PcmSuite.ico"
+        Title="PCM Suite (new interface, in progress)" Width="1400" Height="900" WindowStartupLocation="CenterScreen">
+
+    <DockPanel>
+        <!-- What the whole app is working with: the interface and the project. -->
+        <Border DockPanel.Dock="Bottom" Padding="12,5" BorderThickness="0,1,0,0"
+                BorderBrush="{DynamicResource ControlElevationBorderBrush}">
+            <DockPanel LastChildFill="True">
+                <TextBlock DockPanel.Dock="Right" x:Name="BuildText" Opacity="0.55" FontSize="12" VerticalAlignment="Center"/>
+                <TextBlock x:Name="StatusText" Text="Interface: not connected  ·  Project: none" Opacity="0.8" VerticalAlignment="Center"/>
+            </DockPanel>
+        </Border>
+
+        <!-- Navigation: the vehicle comes first; reading, writing, logging and tuning all work on it. -->
+        <Border DockPanel.Dock="Left" Width="220" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource ControlElevationBorderBrush}">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="PCM Suite" FontSize="20" FontWeight="SemiBold" Margin="16,16,16,12"/>
+                <ListBox x:Name="Navigation" SelectionChanged="OnNavigate" Margin="6,0">
+                    <ListBoxItem Tag="vehicle" Content="Vehicle"/>
+                    <ListBoxItem Tag="readwrite" Content="Read and write"/>
+                    <ListBoxItem Tag="log" Content="Log"/>
+                    <ListBoxItem Tag="tune" Content="Tune"/>
+                    <ListBoxItem Tag="settings" Content="Settings"/>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <ContentControl x:Name="Page" Margin="24"/>
+    </DockPanel>
+</Window>

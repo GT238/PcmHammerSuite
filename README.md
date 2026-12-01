@@ -14,6 +14,14 @@ Clone, then fetch the two submodules: `git clone https://github.com/GT238/PcmHam
 
 The Tuner's tests are in PcmTuner: `dotnet test extern/PcmTuner/tests/PcmSuite.Tests`.
 
+## The new interface (in progress)
+
+`src/PcmSuite.App` (`PcmSuiteApp.exe`) is a new interface being built beside the current suite, one page at a time. It is built on the engines only: PCM Hammer's `PcmLibrary` for the interface, reading, writing, kernels and logging, and the Tuner's engine, without PCM Hammer's own screens. The current suite (`src/PcmSuite.Desktop`) stays as it is and is the one released, until the new one does everything it does.
+
+```
+dotnet run --project src/PcmSuite.App -c Release
+```
+
 ## Build the full suite
 
 ```

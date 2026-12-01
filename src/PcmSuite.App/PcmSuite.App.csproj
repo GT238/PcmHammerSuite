@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The new PcmSuite interface, built beside the current one (src/PcmSuite.Desktop) until it does everything that one does. It uses the
+    engines only: PCM Hammer's PcmLibrary (interface, vehicle, read, write, kernels, logging) and the Tuner's engine (PcmSuite.Tuning.Core
+    and PcmSuite.Tuning). It embeds none of PCM Hammer's screens, so it needs none of the host hooks the current suite uses.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>PcmSuite.App</RootNamespace>
+    <AssemblyName>PcmSuiteApp</AssemblyName>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\PcmSuite.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="..\..\assets\PcmSuite.ico" Link="Assets\PcmSuite.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="FluentAvaloniaUI" />
+  </ItemGroup>
+
+  <!-- PCM Hammer's engine. The interface (serial and J2534) code is Windows-only and resolves through its net48 build elsewhere, as in
+       PCM Hammer's own Avalonia apps. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\extern\PcmHammer\Apps\PcmLibrary\PcmLibrary.csproj" />
+    <ProjectReference Include="..\..\extern\PcmHammer\Apps\J2534DotNet\J2534DotNet\J2534DotNet.csproj" />
+    <ProjectReference Include="..\..\extern\PcmHammer\Apps\PcmLibraryWindowsApi\PcmLibraryWindowsApi.csproj" />
+  </ItemGroup>
+
+  <!-- The Tuner's engine: definitions, checksums, the GM check, and its view models. Not its screens. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\extern\PcmTuner\src\PcmSuite.Tuning.Core\PcmSuite.Tuning.Core.csproj" />
+    <ProjectReference Include="..\..\extern\PcmTuner\src\PcmSuite.Tuning\PcmSuite.Tuning.csproj" />
+  </ItemGroup>
+
+  <!-- Version and commits stamped into the build, and PCM Hammer's kernels built in (see the files; shared builds leave them out). -->
+  <Import Project="..\..\build\BuildInfo.targets" />
+  <Import Project="..\..\build\PcmHammerKernels.targets" />
+</Project>
