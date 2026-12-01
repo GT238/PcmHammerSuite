@@ -102,32 +102,56 @@ public class ConnectionServiceTests
     [Fact]
     public async Task Enable4x_AppliesToTheVehicleOnConnect_AndRaisesChangedWhenTurned()
     {
+        // The 4x switch starts from what the configuration remembers; start it from a known state (in memory only).
+        DeviceConfiguration.Settings.Enable4xReadWrite = false;
+
         AppLog log = new AppLog();
         ConnectionService connection = new ConnectionService(log);
         int changes = 0;
         connection.Changed += () => changes++;
 
-        connection.Enable4x = true;
-        Assert.True(await connection.ConnectAsync(MockSelection()));
+        connection.Enable4x = true;      // one
+        Assert.True(await connection.ConnectAsync(MockSelection()));    // two
         Assert.True(connection.Vehicle!.Enable4xReadWrite);
         Assert.EndsWith(" (4x enabled)", connection.Description);
 
-        connection.Enable4x = false;
+        connection.Enable4x = false;     // three
         Assert.False(connection.Vehicle.Enable4xReadWrite);
         Assert.Equal("Mock device", connection.Description);
-        Assert.Equal(2, changes);   // once for turning 4x on, once for off (the connect does not raise for it)
+        Assert.Equal(3, changes);
     }
 
     [Fact]
     public async Task ConnectSaved_WithNothingUsableSaved_ConnectsNothing()
     {
-        // The per-user configuration for this test host has never been saved, so the defaults name no interface. (If a
-        // Save test ever ran before this one it would have written one: that is why there is no Save test.)
+        // The remembered choice is read from the per-user configuration; whatever is on this machine right now, the test
+        // puts a choice that names nothing there first (in memory only - nothing is written back).
+        DeviceConfiguration.Settings.DeviceCategory = "DeviceCategory";
+        DeviceConfiguration.Settings.J2534DeviceType = "J2534DeviceType";
+        DeviceConfiguration.Settings.SerialPort = "SerialPort";
+        DeviceConfiguration.Settings.SerialPortDeviceType = "SerialPortDeviceType";
+
         AppLog log = new AppLog();
         ConnectionService connection = new ConnectionService(log);
 
         Assert.False(await connection.ConnectSavedAsync());
         Assert.False(connection.IsConnected);
+    }
+
+    [Fact]
+    public async Task ConnectSaved_WithAUsableChoice_ConnectsToItWithoutAsking()
+    {
+        DeviceConfiguration.Settings.DeviceCategory = DeviceConfiguration.Constants.DeviceCategorySerial;
+        DeviceConfiguration.Settings.J2534DeviceType = string.Empty;
+        DeviceConfiguration.Settings.SerialPort = MockPort.PortName;
+        DeviceConfiguration.Settings.SerialPortDeviceType = MockDevice.DeviceType;
+
+        AppLog log = new AppLog();
+        ConnectionService connection = new ConnectionService(log);
+
+        Assert.True(await connection.ConnectSavedAsync());
+        Assert.True(connection.IsConnected);
+        Assert.IsType<MockDevice>(connection.Device);
     }
 
     [Fact]

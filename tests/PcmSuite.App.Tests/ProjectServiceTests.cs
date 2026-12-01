@@ -7,8 +7,10 @@ namespace PcmSuite.App.Tests;
 /// <summary>
 /// The project service holds the open project and the projects folder, on the Tuner's ProjectInfo, and remembers the last
 /// project where the Tuner remembers its (AppSettings.LastProject). The tests point PCMSUITE_DATA and PCMSUITE_DOCS at a
-/// scratch folder, the way the Tuner's own tests do, so nothing here touches real settings or projects.
+/// scratch folder, the way the Tuner's own tests do, so nothing here touches real settings or projects. The classes that
+/// set those variables share one xunit collection: they run one at a time, because the variables are process-wide.
 /// </summary>
+[Collection("scratch folders")]
 public class ProjectServiceTests : IDisposable
 {
     private readonly string scratch;

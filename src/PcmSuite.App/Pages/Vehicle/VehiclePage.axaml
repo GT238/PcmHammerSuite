@@ -1,0 +1,109 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PcmSuite.App.Pages.Vehicle"
+             xmlns:models="using:PcmSuite.Tuning.Core.Models"
+             x:Class="PcmSuite.App.Pages.Vehicle.VehiclePage"
+             x:DataType="vm:VehicleViewModel">
+
+    <ScrollViewer>
+        <StackPanel MaxWidth="820" HorizontalAlignment="Left" Spacing="20">
+
+            <!-- ── The interface ─────────────────────────────────────────── -->
+            <StackPanel Spacing="10">
+                <TextBlock Text="Interface" FontSize="20" FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding ConnectionText}" Opacity="0.85"/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="Connect" Content="Connect" Command="{Binding ConnectCommand}"
+                            IsEnabled="{Binding !IsConnected}"/>
+                    <Button x:Name="ChooseInterface" Content="Choose interface…" Command="{Binding ChooseInterfaceCommand}"
+                            IsEnabled="{Binding !IsConnected}"/>
+                    <Button x:Name="Disconnect" Content="Disconnect" Command="{Binding DisconnectCommand}"
+                            IsEnabled="{Binding IsConnected}"/>
+                    <Button x:Name="Reinitialize" Content="Re-initialize" Command="{Binding ReinitializeCommand}"
+                            IsEnabled="{Binding IsConnected}"/>
+                </StackPanel>
+                <TextBlock Text="{Binding Status}" Opacity="0.75" TextWrapping="Wrap"/>
+            </StackPanel>
+
+            <!-- ── What the PCM says it is ───────────────────────────────── -->
+            <StackPanel Spacing="10">
+                <TextBlock Text="This vehicle's PCM" FontSize="20" FontWeight="SemiBold"/>
+                <Grid ColumnDefinitions="180,*" RowSpacing="4">
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Type" Opacity="0.7"/>
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding PcmType}"/>
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Operating system" Opacity="0.7"/>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Osid}"/>
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="VIN" Opacity="0.7"/>
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Vin}"/>
+                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Calibration ID" Opacity="0.7"/>
+                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding CalibrationId}"/>
+                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Hardware ID" Opacity="0.7"/>
+                    <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding HardwareId}"/>
+                    <TextBlock Grid.Row="5" Grid.Column="0" Text="Serial number" Opacity="0.7"/>
+                    <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Serial}"/>
+                    <TextBlock Grid.Row="6" Grid.Column="0" Text="Broadcast code" Opacity="0.7"/>
+                    <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding Bcc}"/>
+                    <TextBlock Grid.Row="7" Grid.Column="0" Text="Manufacturer counter" Opacity="0.7"/>
+                    <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding Mec}"/>
+                    <TextBlock Grid.Row="8" Grid.Column="0" Text="Battery voltage" Opacity="0.7"/>
+                    <TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding Voltage}"/>
+                </Grid>
+                <Button x:Name="ReadDetails" Content="Read vehicle details" Command="{Binding ReadVehicleDetailsCommand}"
+                        IsEnabled="{Binding IsConnected}"/>
+            </StackPanel>
+
+            <!-- ── The project ───────────────────────────────────────────── -->
+            <StackPanel Spacing="10">
+                <TextBlock Text="Project" FontSize="20" FontWeight="SemiBold"/>
+                <TextBlock TextWrapping="Wrap" Opacity="0.85">
+                    <Run Text="Open project: "/><Run Text="{Binding CurrentProjectTitle}" FontWeight="SemiBold"/>
+                </TextBlock>
+                <TextBlock Text="{Binding CurrentProjectSummary}" Opacity="0.8" TextWrapping="Wrap"/>
+                <TextBlock TextWrapping="Wrap" Opacity="0.7">
+                    <Run Text="Projects are kept in: "/><Run Text="{Binding ProjectsFolderText}"/>
+                </TextBlock>
+
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="ChangeFolder" Content="Change projects folder…" Command="{Binding ChooseProjectsFolderCommand}"/>
+                    <Button x:Name="CloseProject" Content="Close project" Command="{Binding CloseProjectCommand}"/>
+                </StackPanel>
+
+                <!-- The projects already in the folder. -->
+                <TextBlock Text="Projects in the folder" Opacity="0.85" Margin="0,6,0,0"/>
+                <ListBox x:Name="ProjectList" ItemsSource="{Binding Projects}" MaxHeight="200" MinHeight="44">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="models:ProjectInfo">
+                            <Grid ColumnDefinitions="*,Auto" Margin="2">
+                                <StackPanel Grid.Column="0" Spacing="0">
+                                    <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding Summary}" Opacity="0.7" FontSize="12"/>
+                                </StackPanel>
+                                <Button Grid.Column="1" Content="Open" VerticalAlignment="Center"
+                                        Command="{Binding $parent[ListBox].((vm:VehicleViewModel)DataContext).OpenProjectCommand}"
+                                        CommandParameter="{Binding}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <!-- A new project for a new vehicle. -->
+                <TextBlock Text="Make a new project" Opacity="0.85" Margin="0,6,0,0"/>
+                <Grid ColumnDefinitions="110,*" RowSpacing="6" MaxWidth="560" HorizontalAlignment="Left">
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Name" VerticalAlignment="Center" Opacity="0.7"/>
+                    <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding NewProjectName}" Watermark="e.g. Commodore VT"/>
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Year" VerticalAlignment="Center" Opacity="0.7"/>
+                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding NewProjectYear}"/>
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Make" VerticalAlignment="Center" Opacity="0.7"/>
+                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding NewProjectMake}" Watermark="Holden"/>
+                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Model" VerticalAlignment="Center" Opacity="0.7"/>
+                    <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding NewProjectModel}" Watermark="Commodore"/>
+                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Engine" VerticalAlignment="Center" Opacity="0.7"/>
+                    <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding NewProjectEngine}" Watermark="5.7 V8 LS1"/>
+                    <TextBlock Grid.Row="5" Grid.Column="0" Text="VIN" VerticalAlignment="Center" Opacity="0.7"/>
+                    <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding NewProjectVin}"/>
+                </Grid>
+                <Button x:Name="CreateProject" Content="Create project" Command="{Binding CreateProjectCommand}"/>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,48 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:PcmSuite.App.Pages.Vehicle"
+        xmlns:j2534="using:J2534DotNet"
+        x:Class="PcmSuite.App.Pages.Vehicle.DevicePickerWindow"
+        x:DataType="vm:DevicePickerViewModel"
+        Title="Choose the interface" Width="560" SizeToContent="Height" WindowStartupLocation="CenterOwner"
+        CanResize="False" ShowInTaskbar="False">
+
+    <StackPanel Margin="16" Spacing="12">
+        <TextBlock Text="Which interface is the vehicle on?" FontWeight="SemiBold" FontSize="15"/>
+        <ComboBox x:Name="Category" ItemsSource="{Binding Categories}" SelectedItem="{Binding DeviceCategory}" MinWidth="200"
+                  HorizontalAlignment="Left"/>
+
+        <!-- A serial interface: the port it is on, and which of the known types it is. -->
+        <StackPanel IsVisible="{Binding IsSerial}" Spacing="8">
+            <TextBlock Text="Serial port"/>
+            <ComboBox x:Name="Ports" ItemsSource="{Binding SerialPorts}" SelectedItem="{Binding SelectedPort}" MinWidth="380"
+                      HorizontalAlignment="Left"/>
+            <TextBlock Text="Device type"/>
+            <ComboBox x:Name="DeviceTypes" ItemsSource="{Binding SerialDeviceTypes}" SelectedItem="{Binding SelectedDeviceType}"
+                      MinWidth="380" HorizontalAlignment="Left"/>
+        </StackPanel>
+
+        <!-- A J2534 pass-through device, found among the drivers installed on this computer. -->
+        <StackPanel IsVisible="{Binding !IsSerial}" Spacing="8">
+            <TextBlock Text="J2534 device"/>
+            <ComboBox x:Name="J2534Devices" ItemsSource="{Binding J2534Devices}" SelectedItem="{Binding SelectedJ2534}"
+                      MinWidth="380" HorizontalAlignment="Left">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="j2534:J2534Device">
+                        <TextBlock Text="{Binding Name}"/>
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </StackPanel>
+
+        <CheckBox x:Name="Enable4x" Content="Use 4x read/write (faster, if the interface and PCM both support it)"
+                  IsChecked="{Binding Enable4x}"/>
+
+        <TextBlock x:Name="StatusText" Text="{Binding Status}" Opacity="0.75" TextWrapping="Wrap"/>
+
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button x:Name="Cancel" Content="Cancel" MinWidth="90" Click="OnCancel"/>
+            <Button x:Name="Accept" Content="Connect" MinWidth="110" Click="OnAccept"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

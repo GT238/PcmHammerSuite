@@ -2,6 +2,9 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using PcmSuite.App.Services;
 
+// The tests reach the services' internal seams (the hand-built-device path, the save-choice hook).
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("PcmSuite.App.Tests")]
+
 namespace PcmSuite.App;
 
 public partial class App : global::Avalonia.Application
@@ -19,6 +22,11 @@ public partial class App : global::Avalonia.Application
             ConnectionService connection = new ConnectionService(log);
             BusLease busLease = new BusLease(log);
             ProjectService projects = new ProjectService();
+
+            // The interface picker offers what this app does: reading, writing and logging both need the full serial
+            // catalog, and J2534 is a Windows facility, which this is.
+            PcmHacking.DeviceCatalog.Use = PcmHacking.DeviceUse.Any;
+            PcmHacking.DeviceCatalog.J2534Available = true;
 
             desktop.MainWindow = new MainWindow(log, connection, busLease, projects);
         }

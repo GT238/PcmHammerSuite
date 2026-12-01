@@ -26,6 +26,8 @@
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="Avalonia.Fonts.Inter" />
     <PackageReference Include="FluentAvaloniaUI" />
+    <!-- The same view-model toolkit the Tuner's view models use (and a transitive dependency of its project already). -->
+    <PackageReference Include="CommunityToolkit.Mvvm" />
   </ItemGroup>
 
   <!-- PCM Hammer's engine. The interface (serial and J2534) code is Windows-only and resolves through its net48 build elsewhere, as in

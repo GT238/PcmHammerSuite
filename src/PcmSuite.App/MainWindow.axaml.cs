@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Threading;
+using PcmSuite.App.Pages.Vehicle;
 using PcmSuite.App.Services;
 using PcmSuite.Tuning.Core.Models;
 
@@ -16,9 +17,6 @@ public partial class MainWindow : Window
 {
     private static readonly Dictionary<string, (string Title, string Plan)> Pages = new()
     {
-        ["vehicle"] = ("Vehicle",
-            "The vehicle you are working on: connect the interface once, see the PCM it finds (type, operating system, VIN), and " +
-            "pick or make its project. Everything else in the app works on this vehicle and its project."),
         ["readwrite"] = ("Read and write",
             "Read the PCM into the project, write a tune from the project back to it, and verify. Built on PCM Hammer's read and " +
             "write managers and its kernels. Logging pauses on its own while these run."),
@@ -35,6 +33,7 @@ public partial class MainWindow : Window
     private readonly ConnectionService connection;
     private readonly BusLease busLease;
     private readonly ProjectService projects;
+    private readonly VehicleViewModel vehicle;
 
     // The XAML runtime loader and the designer construct with no arguments; the app itself passes the real services (see
     // App.OnFrameworkInitializationCompleted). Nothing built here is ever shown.
@@ -48,6 +47,7 @@ public partial class MainWindow : Window
         this.connection = connection;
         this.busLease = busLease;
         this.projects = projects;
+        this.vehicle = new VehicleViewModel(log, connection, busLease, projects);
 
         this.InitializeComponent();
         this.BuildText.Text = $"Version {BuildInfo.Version} · PCM Hammer {BuildInfo.HammerCommit} · Tuner {BuildInfo.TunerCommit} · " +
@@ -67,6 +67,9 @@ public partial class MainWindow : Window
     /// <summary>The engine assembly a type comes from, to show the app is built on it.</summary>
     private static string EngineName(Type type) => type.Assembly.GetName().Name ?? "?";
 
+    /// <summary>The Vehicle page, the first one built (section 5.1 of the plan).</summary>
+    private VehiclePage MakeVehiclePage() => new VehiclePage { DataContext = this.vehicle };
+
     /// <summary>The status line follows the services wherever the change came from (engines can be off the UI thread).</summary>
     private void OnServicesChanged() => Dispatcher.UIThread.Post(this.UpdateStatusLine);
 
@@ -80,6 +83,12 @@ public partial class MainWindow : Window
     {
         if (this.Navigation.SelectedItem is not ListBoxItem { Tag: string key } || !Pages.TryGetValue(key, out var page))
         {
+            return;
+        }
+
+        if (key == "vehicle")
+        {
+            this.Page.Content = this.MakeVehiclePage();
             return;
         }
 
