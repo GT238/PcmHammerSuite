@@ -1,13 +1,16 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Threading;
+using PcmSuite.App.Services;
 using PcmSuite.Tuning.Core.Models;
 
 namespace PcmSuite.App;
 
 /// <summary>
-/// The new interface's shell: navigation on the left, the page on the right, the interface and project at the bottom. The pages are
-/// placeholders for now; each says what it will hold. They are built one at a time on the engines (PCM Hammer's PcmLibrary and the
-/// Tuner's engine), while the current suite (src/PcmSuite.Desktop) carries on beside it.
+/// The new interface's shell: navigation on the left, the page on the right, the interface and project at the bottom. The
+/// pages are placeholders for now; each says what it will hold. They are built one at a time on the engines (PCM Hammer's
+/// PcmLibrary and the Tuner's engine), while the current suite (src/PcmSuite.Desktop) carries on beside it. The status line
+/// comes from the shared services (ConnectionService and ProjectService), so it is right whichever page is showing.
 /// </summary>
 public partial class MainWindow : Window
 {
@@ -28,16 +31,50 @@ public partial class MainWindow : Window
             "The projects folder, the interface's defaults, the look of the app."),
     };
 
-    public MainWindow()
+    private readonly AppLog log;
+    private readonly ConnectionService connection;
+    private readonly BusLease busLease;
+    private readonly ProjectService projects;
+
+    // The XAML runtime loader and the designer construct with no arguments; the app itself passes the real services (see
+    // App.OnFrameworkInitializationCompleted). Nothing built here is ever shown.
+    public MainWindow() : this(new AppLog(), new ConnectionService(new AppLog()), new BusLease(new AppLog()), new ProjectService())
     {
+    }
+
+    public MainWindow(AppLog log, ConnectionService connection, BusLease busLease, ProjectService projects)
+    {
+        this.log = log;
+        this.connection = connection;
+        this.busLease = busLease;
+        this.projects = projects;
+
         this.InitializeComponent();
         this.BuildText.Text = $"Version {BuildInfo.Version} · PCM Hammer {BuildInfo.HammerCommit} · Tuner {BuildInfo.TunerCommit} · " +
                               $"engines: {EngineName(typeof(PcmHacking.Vehicle))}, {EngineName(typeof(ProjectInfo))}";
         this.Navigation.SelectedIndex = 0;
+
+        this.connection.Changed += this.OnServicesChanged;
+        this.projects.Changed += this.OnServicesChanged;
+        this.Closed += (_, _) =>
+        {
+            this.connection.Changed -= this.OnServicesChanged;
+            this.projects.Changed -= this.OnServicesChanged;
+        };
+        this.UpdateStatusLine();
     }
 
     /// <summary>The engine assembly a type comes from, to show the app is built on it.</summary>
     private static string EngineName(Type type) => type.Assembly.GetName().Name ?? "?";
+
+    /// <summary>The status line follows the services wherever the change came from (engines can be off the UI thread).</summary>
+    private void OnServicesChanged() => Dispatcher.UIThread.Post(this.UpdateStatusLine);
+
+    private void UpdateStatusLine()
+    {
+        string project = this.projects.Project is { } open ? open.DisplayName : "none";
+        this.StatusText.Text = $"Interface: {this.connection.Description}  ·  Project: {project}";
+    }
 
     private void OnNavigate(object? sender, SelectionChangedEventArgs e)
     {
