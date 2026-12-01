@@ -9,9 +9,7 @@ it stays current when the submodule is updated. The page text for PcmSuite's own
   logging, protocol code, checksum validation, and the Avalonia user interface. Used unmodified as a
   git submodule in `extern/PcmHammer`. The PCM kernel files are not part of this repository; they come
   from PCMHammer's official releases, with its licence.
-- **Universal Patcher** (https://universalpatcher.net/, GPLv3, by Joukoy and contributors): the XDF
-  reader in `src/PcmSuite.Tuning.Core/Parsers/XdfParser.cs` is written to cope with XDF files that
-  Universal Patcher exports, and the `ref:'name'` table-reference idea in equations follows its
-  convention. No Universal Patcher source code is included.
-- **TunerPro** (https://www.tunerpro.net/): the XDF definition format that the Tune tab reads.
-- **Avalonia**, **FluentAvalonia**, **CommunityToolkit.Mvvm**, **DynamicExpresso**: UI and support libraries.
+- **PCM Tuner** (https://github.com/GT238/PcmTuner, GPLv3): the Tuner tab, used as a git submodule in
+  `extern/PcmTuner`. Its own credits (Universal Patcher, TunerPro, and the libraries it uses) are in its
+  `CREDITS.md` and are shown on the Credits tab.
+- **Avalonia**, **FluentAvalonia**: UI libraries.

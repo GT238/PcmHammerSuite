@@ -2,3 +2,7 @@
 	path = extern/PcmHammer
 	url = https://github.com/PcmHammer/PcmHammer.git
 	branch = develop
+[submodule "extern/PcmTuner"]
+	path = extern/PcmTuner
+	url = https://github.com/GT238/PcmTuner.git
+	branch = main

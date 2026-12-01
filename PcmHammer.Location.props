@@ -1,0 +1,7 @@
+<Project>
+  <!-- The PCM Tuner (submodule extern/PcmTuner) builds against the PCM Hammer named here, so the Tuner and the Flash and Logger screens
+       share this repository's one copy, extern/PcmHammer, instead of the Tuner using its own. Read by extern/PcmTuner/Directory.Build.props. -->
+  <PropertyGroup>
+    <PcmHammerDir>$(MSBuildThisFileDirectory)extern\PcmHammer\</PcmHammerDir>
+  </PropertyGroup>
+</Project>

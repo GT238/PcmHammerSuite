@@ -1,28 +1,18 @@
 # PcmSuite (prototype)
 
-Tools for tuning a GM PCM, in two forms built from the same code:
+Tools for tuning a GM PCM, in two forms:
 
-- **PCM Tuner** (`PcmSuiteTuner`): the Tuner on its own. It needs no adapter and no kernels, and it cannot talk to a PCM, so it is the safe thing to try first.
-- **PcmSuite**: one window with **Flash**, **Logger** and **Tuner** tabs, tied together by a per-vehicle project folder.
+- **PCM Tuner** (`PcmSuiteTuner`): the Tuner on its own, in its own repository, [PcmTuner](https://github.com/GT238/PcmTuner). It needs no adapter and no kernels, and it cannot talk to a PCM, so it is the safe thing to try first. Its releases are on that repository's Releases page.
+- **PcmSuite** (this repository): one window with **Flash**, **Logger** and **Tuner** tabs, tied together by a per-vehicle project folder.
 
-This is an independent prototype built on [PCM Hammer](https://github.com/PcmHammer/PcmHammer). It is not an official PCM Hammer release.
+This is an independent prototype built on [PCM Hammer](https://github.com/PcmHammer/PcmHammer). It is not an official PCM Hammer release. The suite puts together two git submodules:
 
-- **Flash** and **Logger** are PCM Hammer's own Avalonia screens, used unmodified through the git submodule in `extern/PcmHammer`.
-- **Tuner** is new: open a BIN with its XDF, edit tables, compare, correct the checksums and save.
+- `extern/PcmHammer`: **Flash** and **Logger** are PCM Hammer's own Avalonia screens, used unmodified.
+- `extern/PcmTuner`: the **Tuner** tab is the PCM Tuner: open a BIN with its XDF, edit tables, compare, correct the checksums and save. Here it builds against `extern/PcmHammer` (set in `PcmHammer.Location.props`), so the suite has one copy of PCM Hammer.
 
-## Try the Tuner
+Clone, then fetch the two submodules: `git clone https://github.com/GT238/PcmHammerSuite.git`, then `git submodule update --init` inside it. Without that step both submodules are empty and the build fails. PcmTuner's own PCM Hammer (`extern/PcmTuner/extern/PcmHammer`) is not needed here.
 
-Windows testers: download the latest zip from the [Releases](../../releases) page, unzip it anywhere and run `PcmSuiteTuner.exe`. Nothing needs installing.
-
-To build it yourself you need the **.NET 10 SDK**:
-
-```
-git clone --recursive https://github.com/GT238/PcmHammerSuite.git
-cd PcmHammerSuite
-dotnet run --project src/PcmSuite.Tuner.Desktop -c Release
-```
-
-Use `--recursive`. A plain `git clone` leaves `extern/PcmHammer` empty and the build fails. If you already cloned: `git submodule update --init`.
+The Tuner's tests are in PcmTuner: `dotnet test extern/PcmTuner/tests/PcmSuite.Tests`.
 
 ## Build the full suite
 
@@ -68,7 +58,7 @@ Developed and tested on Windows. On Linux (Pop!_OS 24.04) it builds, the tests p
 
 ## Reporting a problem
 
-Open the **Logs** tab. Press **Copy build details for a bug report** and paste the result into your message: it names the version and the exact PcmSuite and PCM Hammer builds. If the program closed by itself, it left a crash log on the same tab. Read it, then copy it into your message. A crash log can include file paths (and so your user name), never the contents of your BIN files.
+Open the **Logs** tab. Press **Copy build details for a bug report** and paste the result into your message: it names the version and the exact PcmSuite, PcmTuner and PCM Hammer builds. If the program closed by itself, it left a crash log on the same tab. Read it, then copy it into your message. A crash log can include file paths (and so your user name), never the contents of your BIN files.
 
 ## Status
 

@@ -6,15 +6,17 @@ on:
   pull_request:
     branches: [ main ]
 
+# The checkout takes the PcmHammer and PcmTuner submodules but not PcmTuner's own PCM Hammer: here the Tuner builds against
+# extern/PcmHammer (see PcmHammer.Location.props).
 jobs:
   build:
     runs-on: windows-latest
 
     steps:
-      - name: Checkout (with the PcmHammer submodule)
+      - name: Checkout (with the PcmHammer and PcmTuner submodules)
         uses: actions/checkout@v5
         with:
-          submodules: recursive
+          submodules: true
 
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v5
@@ -27,9 +29,10 @@ jobs:
       - name: Build
         run: dotnet build PcmSuite.sln --configuration Release --no-restore
 
-      # Tests that need real BIN or XDF files skip themselves when those (uncommitted) files are absent.
-      - name: Test
-        run: dotnet test PcmSuite.sln --configuration Release --no-build --verbosity normal
+      # The Tuner's tests, from the PcmTuner submodule, built against this repository's PCM Hammer. Tests that need real BIN or XDF
+      # files skip themselves when those (uncommitted) files are absent.
+      - name: Test the Tuner
+        run: dotnet test extern/PcmTuner/tests/PcmSuite.Tests --configuration Release --verbosity normal
 
   # Linux builds the app and the tests directly. PcmSuite.sln also lists PCM Hammer's own projects, which target Android too
   # and would need the Android SDK.
@@ -37,10 +40,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout (with the PcmHammer submodule)
+      - name: Checkout (with the PcmHammer and PcmTuner submodules)
         uses: actions/checkout@v5
         with:
-          submodules: recursive
+          submodules: true
 
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v5
@@ -54,11 +57,5 @@ jobs:
       - name: Build the app
         run: dotnet build src/PcmSuite.Desktop --configuration Release
 
-      - name: Build the standalone Tuner
-        run: dotnet build src/PcmSuite.Tuner.Desktop --configuration Release
-
-      - name: Build the tests
-        run: dotnet build tests/PcmSuite.Tests --configuration Release
-
-      - name: Test
-        run: dotnet test tests/PcmSuite.Tests --configuration Release --no-build --verbosity normal
+      - name: Test the Tuner
+        run: dotnet test extern/PcmTuner/tests/PcmSuite.Tests --configuration Release --verbosity normal

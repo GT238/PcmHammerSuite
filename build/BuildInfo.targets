@@ -1,7 +1,7 @@
 <Project>
   <!--
-    Stamps each app with its version and the git commits it was built from (PcmSuite and the PCM Hammer submodule), so a bug report
-    can say exactly which build ran. Import this from an app project. If git is missing or the sources are a plain download,
+    Stamps the suite with its version and the git commits it was built from (PcmSuite and the PcmTuner and PCM Hammer submodules), so a
+    bug report can say exactly which build ran. Import this from an app project. If git is missing or the sources are a plain download,
     the commits read "unknown" and the build carries on.
   -->
   <PropertyGroup>
@@ -26,6 +26,14 @@
           StandardOutputImportance="low" StandardErrorImportance="low">
       <Output TaskParameter="ConsoleOutput" PropertyName="_HammerCommitRaw" />
     </Exec>
+    <Exec Command="git -C &quot;$(_SuiteRoot)/extern/PcmTuner&quot; rev-parse --short=8 HEAD" ConsoleToMSBuild="true" IgnoreExitCode="true" ContinueOnError="true"
+          StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_TunerCommitRaw" />
+    </Exec>
+    <Exec Command="git -C &quot;$(_SuiteRoot)/extern/PcmTuner&quot; status --porcelain --untracked-files=no" ConsoleToMSBuild="true" IgnoreExitCode="true" ContinueOnError="true"
+          StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_TunerStatusRaw" />
+    </Exec>
 
     <PropertyGroup>
       <_SuiteCommit Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(_SuiteCommitRaw)', '^[0-9a-f]{7,40}$'))">$(_SuiteCommitRaw)</_SuiteCommit>
@@ -33,11 +41,18 @@
       <_SuiteCommit Condition="'$(_SuiteCommit)' != 'unknown' And '$(_SuiteStatusRaw)' != ''">$(_SuiteCommit)+changes</_SuiteCommit>
       <_HammerCommit Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(_HammerCommitRaw)', '^[0-9a-f]{7,40}$'))">$(_HammerCommitRaw)</_HammerCommit>
       <_HammerCommit Condition="'$(_HammerCommit)' == ''">unknown</_HammerCommit>
+      <_TunerCommit Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(_TunerCommitRaw)', '^[0-9a-f]{7,40}$'))">$(_TunerCommitRaw)</_TunerCommit>
+      <_TunerCommit Condition="'$(_TunerCommit)' == ''">unknown</_TunerCommit>
+      <_TunerCommit Condition="'$(_TunerCommit)' != 'unknown' And '$(_TunerStatusRaw)' != ''">$(_TunerCommit)+changes</_TunerCommit>
     </PropertyGroup>
 
     <ItemGroup>
       <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
-        <_Parameter1>PcmSuiteVersion</_Parameter1>
+        <_Parameter1>PcmTunerCommit</_Parameter1>
+        <_Parameter2>$(_TunerCommit)</_Parameter2>
+      </AssemblyAttribute>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>AppVersion</_Parameter1>
         <_Parameter2>$(PcmSuiteVersion)</_Parameter2>
       </AssemblyAttribute>
       <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">

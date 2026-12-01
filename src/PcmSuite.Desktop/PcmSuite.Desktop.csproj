@@ -23,11 +23,11 @@
     <AvaloniaResource Include="..\..\assets\PcmSuite.ico" Link="Assets\PcmSuite.ico" />
   </ItemGroup>
 
-  <!-- Tab icons: the Flasher and Logger pictures come straight from the PCM Hammer submodule; the Tuner's is ours. -->
+  <!-- Tab icons: the Flasher and Logger pictures come straight from the PCM Hammer submodule; the Tuner's comes from the PcmTuner submodule. -->
   <ItemGroup>
     <AvaloniaResource Include="..\..\extern\PcmHammer\Apps\UI\Avalonia\PCMHammerAvalonia\Assets\Icon.png" Link="Assets\Tabs\Flash.png" />
     <AvaloniaResource Include="..\..\extern\PcmHammer\Apps\UI\Avalonia\PCMLoggerAvalonia.Android\Icon.png" Link="Assets\Tabs\Logger.png" />
-    <AvaloniaResource Include="..\..\assets\PcmTuner.png" Link="Assets\Tabs\Tune.png" />
+    <AvaloniaResource Include="..\..\extern\PcmTuner\assets\PcmTuner.png" Link="Assets\Tabs\Tune.png" />
   </ItemGroup>
 
   <ItemGroup>
@@ -59,11 +59,11 @@
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- Tuning code ported from LS-Studio. -->
+  <!-- The Tuner, from the PcmTuner submodule (it builds against extern/PcmHammer: see PcmHammer.Location.props). -->
   <ItemGroup>
-    <ProjectReference Include="..\PcmSuite.Tuning.Core\PcmSuite.Tuning.Core.csproj" />
-    <ProjectReference Include="..\PcmSuite.Tuning\PcmSuite.Tuning.csproj" />
-    <ProjectReference Include="..\PcmSuite.Tuning.Views\PcmSuite.Tuning.Views.csproj" />
+    <ProjectReference Include="..\..\extern\PcmTuner\src\PcmSuite.Tuning.Core\PcmSuite.Tuning.Core.csproj" />
+    <ProjectReference Include="..\..\extern\PcmTuner\src\PcmSuite.Tuning\PcmSuite.Tuning.csproj" />
+    <ProjectReference Include="..\..\extern\PcmTuner\src\PcmSuite.Tuning.Views\PcmSuite.Tuning.Views.csproj" />
   </ItemGroup>
 
   <!-- Version and git commits stamped into the build (shown on the About tab and in crash logs). -->
