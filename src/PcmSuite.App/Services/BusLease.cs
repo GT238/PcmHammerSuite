@@ -52,6 +52,9 @@ public sealed class BusLease
     /// <summary>True while logging is paused for a lease, or being started again afterwards.</summary>
     public bool IsPaused => this.paused;
 
+    /// <summary>Whether the Log page currently has a logging loop registered for pausing. For the tests.</summary>
+    internal bool HasRegisteredLogging => this.logging != null;
+
     /// <summary>
     /// Raised when a lease that may have changed the PCM (a write) is handed back, instead of a resume. The flag is
     /// whether logging was running when the lease was taken: the Log page rebuilds - query the operating system again,

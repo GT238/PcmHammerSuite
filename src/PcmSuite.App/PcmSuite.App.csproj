@@ -20,6 +20,20 @@
     <AvaloniaResource Include="..\..\assets\PcmSuite.ico" Link="Assets\PcmSuite.ico" />
   </ItemGroup>
 
+  <!-- The logging data files, from PCM Hammer's own sources (the same files its logger ships): the parameter database's
+       XMLs and the trouble-code descriptions are read from beside the exe at run time, and the profiles seed the shared
+       Documents\PcmSuite\Profiles folder (which the Tuner reads too). -->
+  <ItemGroup>
+    <Content Include="..\..\extern\PcmHammer\Apps\UI\WindowsForms\PcmLogger\Parameters*.xml"
+             Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\extern\PcmHammer\Apps\UI\WindowsForms\PcmLogger\DiagnosticCodes.txt"
+             Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\extern\PcmHammer\Apps\UI\Avalonia\PCMLoggerAvalonia\DefaultProfiles\Overview.LogProfile"
+             Link="Profiles\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\extern\PcmTuner\src\PcmSuite.Tuning.Views\Profiles\*.LogProfile"
+             Link="Profiles\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />

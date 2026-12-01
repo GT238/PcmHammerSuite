@@ -22,4 +22,14 @@
     <ProjectReference Include="..\..\extern\PcmTuner\src\PcmSuite.Tuning.Core\PcmSuite.Tuning.Core.csproj" />
     <ProjectReference Include="..\..\src\PcmSuite.App\PcmSuite.App.csproj" />
   </ItemGroup>
+  <!-- The logger's data files: the app reads the parameter XMLs and trouble-code descriptions from beside the exe, and
+       the tests' exe is the test host, so they are copied here too. -->
+  <ItemGroup>
+    <Content Include="..\..\extern\PcmHammer\Apps\UI\WindowsForms\PcmLogger\Parameters*.xml"
+             Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\extern\PcmHammer\Apps\UI\WindowsForms\PcmLogger\DiagnosticCodes.txt"
+             Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\extern\PcmHammer\Apps\UI\Avalonia\PCMLoggerAvalonia\DefaultProfiles\Overview.LogProfile"
+             Link="Profiles\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

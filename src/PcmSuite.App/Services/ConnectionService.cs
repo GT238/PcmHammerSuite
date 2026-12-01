@@ -217,6 +217,18 @@ public sealed class ConnectionService
         return ok;
     }
 
+    /// <summary>
+    /// Move the interface to another bus protocol. The Logger logs over VPW, and a shared interface may be left on CAN
+    /// by another screen's operation (a CAN PCM's read or write ends on CAN).
+    /// </summary>
+    public async Task SetProtocol(BusProtocol protocol)
+    {
+        if (this.Device != null)
+        {
+            await this.Device.SetProtocol(protocol);
+        }
+    }
+
     /// <summary>Close the interface. Whatever held a BusLease has finished with it before this is called.</summary>
     public void Disconnect()
     {

@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Threading;
+using PcmSuite.App.Pages.Log;
 using PcmSuite.App.Pages.ReadWrite;
 using PcmSuite.App.Pages.Vehicle;
 using PcmSuite.App.Services;
@@ -18,8 +19,6 @@ public partial class MainWindow : Window
 {
     private static readonly Dictionary<string, (string Title, string Plan)> Pages = new()
     {
-        ["log"] = ("Log",
-            "Choose parameters, watch them live, record a drive into the project. Built on PCM Hammer's logging engine."),
         ["tune"] = ("Tune",
             "Open a BIN from the project with its XDF, edit tables, compare, and save with the checksums corrected and the GM check " +
             "shown. Built on the Tuner's engine. Live values from the Log page show on the tables."),
@@ -33,6 +32,7 @@ public partial class MainWindow : Window
     private readonly ProjectService projects;
     private readonly VehicleViewModel vehicle;
     private readonly ReadWriteViewModel readWrite;
+    private readonly LogViewModel logPage;
 
     // The XAML runtime loader and the designer construct with no arguments; the app itself passes the real services (see
     // App.OnFrameworkInitializationCompleted). Nothing built here is ever shown.
@@ -48,6 +48,7 @@ public partial class MainWindow : Window
         this.projects = projects;
         this.vehicle = new VehicleViewModel(log, connection, busLease, projects);
         this.readWrite = new ReadWriteViewModel(log, connection, busLease, projects);
+        this.logPage = new LogViewModel(log, connection, busLease, projects);
 
         this.InitializeComponent();
         this.BuildText.Text = $"Version {BuildInfo.Version} · PCM Hammer {BuildInfo.HammerCommit} · Tuner {BuildInfo.TunerCommit} · " +
@@ -72,6 +73,9 @@ public partial class MainWindow : Window
 
     /// <summary>The Read and write page (section 5.2 of the plan).</summary>
     private ReadWritePage MakeReadWritePage() => new ReadWritePage { DataContext = this.readWrite };
+
+    /// <summary>The Log page (section 5.3 of the plan).</summary>
+    private LogPage MakeLogPage() => new LogPage { DataContext = this.logPage };
 
     /// <summary>The status line follows the services wherever the change came from (engines can be off the UI thread).</summary>
     private void OnServicesChanged() => Dispatcher.UIThread.Post(this.UpdateStatusLine);
@@ -100,6 +104,12 @@ public partial class MainWindow : Window
         if (key == "readwrite")
         {
             this.Page.Content = this.MakeReadWritePage();
+            return;
+        }
+
+        if (key == "log")
+        {
+            this.Page.Content = this.MakeLogPage();
             return;
         }
 

@@ -1,0 +1,146 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PcmSuite.App.Pages.Log"
+             xmlns:model="using:PcmSuite.Tune"
+             xmlns:local="using:PcmSuite.App.Pages.Log"
+             x:Class="PcmSuite.App.Pages.Log.LogPage"
+             x:DataType="vm:LogViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="TextBox#Filter">
+            <Setter Property="Watermark" Value="Filter parameters..."/>
+        </Style>
+    </UserControl.Styles>
+
+    <!-- Controls on the left; live chart, values and trouble codes on the right. Logging keeps running however this
+         page is left: the view model lives for the whole app. -->
+    <Grid ColumnDefinitions="540,*" Margin="24">
+
+        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="12" Margin="0,0,24,0">
+
+                <!-- ── Identify and prepare ──────────────────────────────────── -->
+                <Expander IsExpanded="True" Header="The PCM and its parameters" HorizontalAlignment="Stretch">
+                    <StackPanel Spacing="10" Margin="0,8,0,0">
+                        <TextBlock Text="{Binding OsidText}" Opacity="0.85"/>
+                        <TextBlock Text="{Binding Status}" Opacity="0.75" TextWrapping="Wrap"/>
+                        <Button x:Name="Prepare" Content="Identify the PCM" Command="{Binding PrepareCommand}"
+                                IsEnabled="{Binding PrepareReady}"/>
+                    </StackPanel>
+                </Expander>
+
+                <!-- ── Profiles ──────────────────────────────────────────────── -->
+                <Expander IsExpanded="False" Header="Profiles" HorizontalAlignment="Stretch">
+                    <StackPanel Spacing="10" Margin="0,8,0,0">
+                        <TextBlock TextWrapping="Wrap" Opacity="0.7">
+                            A profile ticks a set of parameters, with units and chart zoom. Shared with the Tuner: saved
+                            profiles appear there too.
+                        </TextBlock>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ComboBox x:Name="ProfileList" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}"
+                                      MinWidth="380" HorizontalAlignment="Left">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="model:LogProfileInfo">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding CountText}" Opacity="0.6"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <Button x:Name="ApplyProfile" Content="Apply" Command="{Binding ApplyProfileCommand}"/>
+                            <Button x:Name="RefreshProfiles" Content="Refresh" Command="{Binding RefreshProfilesCommand}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBox x:Name="SaveProfileNameBox" Text="{Binding SaveProfileName}" Width="260"
+                                     Watermark="Name for the saved profile"/>
+                            <Button x:Name="SaveProfile" Content="Save current selection" Command="{Binding SaveProfileCommand}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Expander>
+
+                <!-- ── Parameters ────────────────────────────────────────────── -->
+                <Expander IsExpanded="True" Header="Parameters" HorizontalAlignment="Stretch">
+                    <StackPanel Spacing="10" Margin="0,8,0,0">
+                        <TextBox x:Name="Filter" Text="{Binding FilterText}" Width="380" HorizontalAlignment="Left"/>
+                        <ListBox x:Name="ParameterList" ItemsSource="{Binding ParameterRows}" Height="380">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ParameterRow">
+                                    <Grid ColumnDefinitions="30,30,*,180,50" Margin="1"
+                                          IsVisible="{Binding MatchesFilter}">
+                                        <CheckBox Grid.Column="0" IsChecked="{Binding Enabled}"/>
+                                        <CheckBox Grid.Column="1" IsChecked="{Binding Zoom}"
+                                                  ToolTip.Tip="Chart this parameter"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding Name}" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <ComboBox Grid.Column="3" ItemsSource="{Binding UnitOptions}"
+                                                  SelectedItem="{Binding SelectedUnit}" MinWidth="170"
+                                                  VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="4" Text="{Binding Value}" VerticalAlignment="Center"
+                                                   HorizontalAlignment="Right" Margin="8,0,0,0"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ── Live logging: chart, values, recording, trouble codes ──── -->
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Margin="24,0,0,0">
+            <StackPanel Spacing="12">
+
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="Start" Content="Start logging" Command="{Binding StartCommand}"
+                            IsEnabled="{Binding IsPrepared}" IsVisible="{Binding !IsLogging}"/>
+                    <Button x:Name="Stop" Content="Stop" Command="{Binding StopCommand}"
+                            IsVisible="{Binding IsLogging}"/>
+                    <Button x:Name="Record" Content="Record to the project" Command="{Binding RecordCommand}"
+                            IsVisible="{Binding IsLogging, Converter={x:Static BoolConverters.Not}}"/>
+                    <Button x:Name="StopRecording" Content="Stop recording" Command="{Binding RecordCommand}"
+                            IsVisible="{Binding IsRecording}"/>
+                    <TextBlock Text="paused (another page is using the interface)" FontStyle="Italic" VerticalAlignment="Center"
+                               IsVisible="{Binding IsPaused}"/>
+                    <TextBlock Text="RECORDING" FontWeight="SemiBold" VerticalAlignment="Center"
+                               IsVisible="{Binding IsRecording}"/>
+                </StackPanel>
+
+                <Border BorderThickness="1" BorderBrush="{DynamicResource ControlElevationBorderBrush}" CornerRadius="4">
+                    <local:StripChart x:Name="Chart" Height="220"/>
+                </Border>
+
+                <TextBlock Text="Live values" Opacity="0.85" Margin="0,4,0,0"/>
+                <ListBox x:Name="LiveValues" ItemsSource="{Binding ParameterRows}" MaxHeight="300" MinHeight="44">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ParameterRow">
+                            <Grid ColumnDefinitions="*,120" Margin="1" IsVisible="{Binding Enabled}">
+                                <TextBlock Grid.Column="0" Text="{Binding Name}" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Grid.Column="1" Text="{Binding Value}" HorizontalAlignment="Right"
+                                           VerticalAlignment="Center" FontWeight="SemiBold"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <Expander IsExpanded="False" Header="Trouble codes" HorizontalAlignment="Stretch" Margin="0,4,0,0">
+                    <StackPanel Spacing="10" Margin="0,8,0,0">
+                        <TextBlock TextWrapping="Wrap" Opacity="0.7">
+                            Reading borrows the bus from a running logging session for a few seconds; logging continues
+                            afterwards. Clearing asks first.
+                        </TextBlock>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="ReadCodes" Content="Read trouble codes" Command="{Binding ReadTroubleCodesCommand}"
+                                    IsEnabled="{Binding IsConnected}"/>
+                            <Button x:Name="ClearCodes" Content="Clear codes" Command="{Binding ClearTroubleCodesCommand}"
+                                    IsEnabled="{Binding CanClearCodes}"/>
+                            <TextBlock Text="{Binding TroubleCodeStatus}" Opacity="0.75" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <ListBox x:Name="TroubleCodeList" ItemsSource="{Binding TroubleCodes}" MaxHeight="160" MinHeight="0"/>
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

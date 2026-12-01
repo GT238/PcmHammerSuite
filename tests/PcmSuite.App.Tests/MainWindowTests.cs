@@ -60,7 +60,7 @@ public class MainWindowTests : IDisposable
 
         Assert.Equal("VehiclePage", shown.Startup);
         Assert.Equal("ReadWritePage", shown.Away);    // the real Read and write page (section 5.2)
-        Assert.Equal("StackPanel", shown.Other);      // the Log placeholder
+        Assert.Equal("LogPage", shown.Other);         // the real Log page (section 5.3)
         Assert.Equal("VehiclePage", shown.Back);
     }
 }

@@ -1,0 +1,190 @@
+using PcmHacking;
+using PcmSuite.App.Pages.Log;
+using PcmSuite.App.Services;
+using PcmSuite.Tune;
+using PcmSuite.Tuning.Core.Models;
+using Xunit;
+
+namespace PcmSuite.App.Tests;
+
+/// <summary>
+/// The Log page's view model: identify the mock PCM, list its parameters, tick and un-tick them, apply profiles, and
+/// answer trouble-code reads over the borrowed bus. The mock answers the identity query, but it does not implement the
+/// DPID messages a logging session needs, so "start logging against the mock" tests the graceful failure path - a real
+/// logging session is bench work.
+/// </summary>
+[Collection("scratch folders")]
+public class LogViewModelTests : IDisposable
+{
+    private readonly string scratch;
+    private readonly string? oldData;
+    private readonly string? oldDocs;
+
+    public LogViewModelTests()
+    {
+        this.scratch = Path.Combine(Path.GetTempPath(), "PcmSuiteAppTests", Guid.NewGuid().ToString("N"));
+        this.oldData = Environment.GetEnvironmentVariable("PCMSUITE_DATA");
+        this.oldDocs = Environment.GetEnvironmentVariable("PCMSUITE_DOCS");
+        Environment.SetEnvironmentVariable("PCMSUITE_DATA", Path.Combine(this.scratch, "data"));
+        Environment.SetEnvironmentVariable("PCMSUITE_DOCS", Path.Combine(this.scratch, "docs"));
+    }
+
+    public void Dispose()
+    {
+        Environment.SetEnvironmentVariable("PCMSUITE_DATA", this.oldData);
+        Environment.SetEnvironmentVariable("PCMSUITE_DOCS", this.oldDocs);
+    }
+
+    private static DeviceSelection MockSelection() => new DeviceSelection(
+        DeviceConfiguration.Constants.DeviceCategorySerial, string.Empty, MockPort.PortName, MockDevice.DeviceType);
+
+    private static (AppLog Log, ConnectionService Connection, BusLease Lease, ProjectService Projects) MakeServices()
+    {
+        AppLog log = new AppLog();
+        return (log, new ConnectionService(log), new BusLease(log), new ProjectService());
+    }
+
+    private static async Task<(AppLog Log, LogViewModel ViewModel)> ConnectedAndPrepared(ProjectService? projects = null)
+    {
+        AppLog log = new AppLog();
+        ConnectionService connection = new ConnectionService(log);
+        Assert.True(await connection.ConnectAsync(MockSelection()));
+
+        projects ??= new ProjectService();
+        projects.Open(projects.Create(new ProjectInfo { Name = "Commodore VT" }));
+
+        LogViewModel viewModel = new LogViewModel(log, connection, new BusLease(log), projects);
+        await viewModel.PrepareCommand.ExecuteAsync(null);
+        Assert.True(viewModel.IsPrepared, viewModel.Status);
+        return (log, viewModel);
+    }
+
+    [Fact]
+    public async Task Prepare_IdentifiesTheMockPcm_AndListsItsParameters()
+    {
+        (AppLog log, LogViewModel viewModel) = await LogViewModelTests.ConnectedAndPrepared();
+
+        Assert.Contains("12593358", viewModel.OsidText);    // what the mock PCM answers
+        Assert.NotEmpty(viewModel.ParameterRows);
+        Assert.NotEmpty(viewModel.Profiles);                // the shared folder was seeded from the bundled profiles
+        Assert.True(viewModel.PrepareReady == false);       // already prepared
+        Assert.Contains("parameters", viewModel.Status);
+    }
+
+    [Fact]
+    public void EnablingRows_BuildsColumns_InTheChosenUnits()
+    {
+        (AppLog log, LogViewModel viewModel) = LogViewModelTests.ConnectedAndPrepared().Result;
+
+        foreach (ParameterRow row in viewModel.ParameterRows)
+        {
+            row.Enabled = false;
+        }
+
+        Assert.Empty(viewModel.BuildColumns());
+
+        ParameterRow first = viewModel.ParameterRows.First();
+        first.Enabled = true;
+        first.SelectedUnit = first.UnitOptions.Last();
+        first.Zoom = true;
+
+        List<LogColumn> columns = viewModel.BuildColumns();
+        Assert.Single(columns);
+        Assert.Equal(first.Id, columns[0].Parameter.Id);
+        Assert.Equal(first.UnitOptions.Last(), columns[0].Conversion.Units);
+        Assert.True(columns[0].Zoom);    // zoom marks the row for the chart
+    }
+
+    [Fact]
+    public async Task Start_WithNoParametersTicked_SaysSo_AndLogsNothing()
+    {
+        (AppLog _, LogViewModel viewModel) = await LogViewModelTests.ConnectedAndPrepared();
+
+        viewModel.StartCommand.Execute(null);
+
+        Assert.False(viewModel.IsLogging);
+        Assert.Contains("Tick some parameters", viewModel.Status);
+    }
+
+    [Fact]
+    public async Task Start_AgainstAPcmThatCannotCarryASession_FailsGracefully_AndUnregistersTheLease()
+    {
+        (AppLog log, LogViewModel viewModel) = await LogViewModelTests.ConnectedAndPrepared();
+        foreach (ParameterRow row in viewModel.ParameterRows.Take(3))
+        {
+            row.Enabled = true;
+        }
+
+        viewModel.StartCommand.Execute(null);
+        Assert.True(viewModel.IsLogging);    // the loop starts, and works the PCM for its session
+
+        await Task.Delay(500);    // the mock cannot open a logging session: the loop fails almost at once
+        Assert.False(viewModel.IsLogging);
+        Assert.Contains("Logging failed", viewModel.Status);
+    }
+
+    [Fact]
+    public async Task Start_RegistersTheLoggingWithTheBusLease_AndFailingUnregistersIt()
+    {
+        // Four ticked columns reach the PCM's parameter configuration, which takes the mock long enough to fail that
+        // the registration (done synchronously inside Start) is observable before the loop dies.
+        (AppLog log, ConnectionService connection, BusLease lease, ProjectService projects) = MakeServices();
+        Assert.True(await connection.ConnectAsync(MockSelection()));
+        projects.Open(projects.Create(new ProjectInfo { Name = "Commodore VT" }));
+        LogViewModel viewModel = new LogViewModel(log, connection, lease, projects);
+        await viewModel.PrepareCommand.ExecuteAsync(null);
+        Assert.True(viewModel.IsPrepared);
+
+        var rows = viewModel.ParameterRows;
+        foreach (ParameterRow row in new[] { rows[0], rows[1], rows[2], rows[3] })
+        {
+            row.Enabled = true;
+        }
+
+        viewModel.StartCommand.Execute(null);
+        Assert.True(viewModel.IsLogging);
+        Assert.True(lease.HasRegisteredLogging);    // a read or write elsewhere will pause this loop
+
+        await Task.Delay(2000);    // the mock cannot carry the session: the loop fails and lets the registration go
+        Assert.False(viewModel.IsLogging);
+        Assert.False(lease.HasRegisteredLogging);
+    }
+
+    [Fact]
+    public async Task ReadTroubleCodes_WithTheLogIdle_ReportsWhatItFound()
+    {
+        (AppLog _, LogViewModel viewModel) = await LogViewModelTests.ConnectedAndPrepared();
+
+        await viewModel.ReadTroubleCodesCommand.ExecuteAsync(null);
+
+        // The mock has no real codes to report; what matters is that the read completes, says what it found, and
+        // leaves the page idle.
+        Assert.False(viewModel.Busy);
+        Assert.Contains("trouble code", viewModel.TroubleCodeStatus);
+        Assert.True(viewModel.TroubleCodeStatus.StartsWith("No trouble codes.") ||
+                    char.IsDigit(viewModel.TroubleCodeStatus[0]));
+    }
+
+    [Fact]
+    public async Task ApplyProfile_TicksTheProfiledRows()
+    {
+        (AppLog _, LogViewModel viewModel) = await LogViewModelTests.ConnectedAndPrepared();
+
+        LogProfileInfo? profile = viewModel.Profiles.FirstOrDefault();
+        if (profile == null)
+        {
+            return;    // nothing seeded: the seeding contract is covered by the Prepare test
+        }
+
+        viewModel.SelectedProfile = profile;
+        viewModel.ApplyProfileCommand.Execute(null);
+
+        Assert.Contains("applied", viewModel.Status);
+        if (viewModel.Status.Contains("Could not read", StringComparison.OrdinalIgnoreCase))
+        {
+            return;    // the profile ticked nothing this OS supports; the guard message says so
+        }
+
+        Assert.NotEmpty(viewModel.BuildColumns());
+    }
+}
