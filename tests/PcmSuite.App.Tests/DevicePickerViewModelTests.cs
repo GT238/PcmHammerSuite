@@ -76,6 +76,86 @@ public class DevicePickerViewModelTests
         Assert.Contains("serial port", picker.Status);
     }
 
+    /// <summary>The mock interface, answering GetDeviceType the way real detectors name what they find.</summary>
+    private sealed class DetectedMockDevice : MockDevice
+    {
+        public DetectedMockDevice(ILogger logger) : base(new MockPort(logger), logger) { }
+
+        public override string GetDeviceType() => MockDevice.DeviceType;
+    }
+
+    private static async Task<DevicePickerViewModel> InitializedPicker(DeviceSelection? saved = null, bool savedEnable4x = false)
+    {
+        DevicePickerViewModel picker = PickerWithMock(saved, savedEnable4x);
+        await picker.InitializeAsync();
+        picker.SelectedPort = picker.SerialPorts.Single();
+        return picker;
+    }
+
+    [Fact]
+    public async Task AutoDetect_IdentifiesWhatIsOnThePort_AndSelectsItsType()
+    {
+        DevicePickerViewModel picker = await InitializedPicker();
+        picker.AutoDetectSource = portName =>
+        {
+            Assert.Equal(MockPort.PortName, portName);    // it probes the port that was chosen
+            return Task.FromResult<Device?>(new DetectedMockDevice(new AppLog()));
+        };
+
+        await picker.AutoDetectCommand.ExecuteAsync(null);
+
+        Assert.Equal(MockDevice.DeviceType, picker.SelectedDeviceType?.Key);    // the type is chosen for you
+        Assert.Contains("Found", picker.Status);
+        Assert.False(picker.Detecting);
+    }
+
+    [Fact]
+    public async Task AutoDetect_WithNoPortChosen_SaysToChooseOne()
+    {
+        DevicePickerViewModel picker = PickerWithMock();
+        await picker.InitializeAsync();    // no port selected
+
+        await picker.AutoDetectCommand.ExecuteAsync(null);
+
+        Assert.Contains("serial port", picker.Status);
+        Assert.False(picker.Detecting);
+    }
+
+    [Fact]
+    public async Task AutoDetect_WithNothingAnswering_SaysSo_AndLeavesTheChoiceAlone()
+    {
+        DevicePickerViewModel picker = await InitializedPicker();
+        DeviceDescriptor? before = picker.SelectedDeviceType;
+        picker.AutoDetectSource = _ => Task.FromResult<Device?>(null);
+
+        await picker.AutoDetectCommand.ExecuteAsync(null);
+
+        Assert.Contains("Nothing identified", picker.Status);
+        Assert.Equal(before, picker.SelectedDeviceType);
+    }
+
+    [Fact]
+    public async Task AutoDetect_Failure_IsReported_NotThrown()
+    {
+        DevicePickerViewModel picker = await InitializedPicker();
+        picker.AutoDetectSource = _ => Task.FromException<Device?>(new InvalidOperationException("port wedged"));
+
+        await picker.AutoDetectCommand.ExecuteAsync(null);
+
+        Assert.Contains("failed", picker.Status);
+        Assert.Contains("port wedged", picker.Status);
+        Assert.False(picker.Detecting);
+    }
+
+    [Fact]
+    public async Task Initialize_SaysWhatItFound()
+    {
+        DevicePickerViewModel picker = PickerWithMock();
+        await picker.InitializeAsync();
+
+        Assert.Contains("Found 1 serial port(s)", picker.Status);
+    }
+
     [Fact]
     public async Task J2534_Selection_UsesTheChosenDevice_AndLeavesSerialBehind()
     {

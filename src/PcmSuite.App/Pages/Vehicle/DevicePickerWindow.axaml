@@ -12,14 +12,18 @@
         <ComboBox x:Name="Category" ItemsSource="{Binding Categories}" SelectedItem="{Binding DeviceCategory}" MinWidth="200"
                   HorizontalAlignment="Left"/>
 
-        <!-- A serial interface: the port it is on, and which of the known types it is. -->
+        <!-- A serial interface: the port it is on, and which of the known types it is - or let Auto detect find out. -->
         <StackPanel IsVisible="{Binding IsSerial}" Spacing="8">
             <TextBlock Text="Serial port"/>
             <ComboBox x:Name="Ports" ItemsSource="{Binding SerialPorts}" SelectedItem="{Binding SelectedPort}" MinWidth="380"
                       HorizontalAlignment="Left"/>
             <TextBlock Text="Device type"/>
-            <ComboBox x:Name="DeviceTypes" ItemsSource="{Binding SerialDeviceTypes}" SelectedItem="{Binding SelectedDeviceType}"
-                      MinWidth="380" HorizontalAlignment="Left"/>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <ComboBox x:Name="DeviceTypes" ItemsSource="{Binding SerialDeviceTypes}" SelectedItem="{Binding SelectedDeviceType}"
+                          MinWidth="380" HorizontalAlignment="Left"/>
+                <Button x:Name="AutoDetect" Content="Auto detect" Command="{Binding AutoDetectCommand}"
+                        IsEnabled="{Binding !Detecting}" VerticalAlignment="Center"/>
+            </StackPanel>
         </StackPanel>
 
         <!-- A J2534 pass-through device, found among the drivers installed on this computer. -->

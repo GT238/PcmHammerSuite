@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using J2534DotNet;
 using PcmHacking;
 using PcmSuite.App.Services;
@@ -26,6 +27,14 @@ public partial class DevicePickerViewModel : ObservableObject
 
     public Func<IEnumerable<J2534Device>> J2534Source { get; init; }
 
+    /// <summary>
+    /// The probe that identifies what is plugged into a port: opens it, asks, and answers with the device (which the
+    /// caller disposes afterwards, so Connect can open the port again). The tests hand over a fake; the app uses PCM
+    /// Hammer's AutoDetectSerialDevice, which is what its own picker's Auto detect does. Settable so a test can swap in
+    /// one that finds nothing or fails.
+    /// </summary>
+    public Func<string, Task<Device?>> AutoDetectSource { get; set; }
+
     public DevicePickerViewModel(AppLog log, DeviceSelection saved, bool savedEnable4x)
     {
         this.log = log;
@@ -34,6 +43,7 @@ public partial class DevicePickerViewModel : ObservableObject
         this.PortSource = () => PortDiscovery.GetPorts(this.log);
         this.DeviceTypeSource = () => DeviceCatalog.OfferedDevices;
         this.J2534Source = () => J2534DeviceFinder.FindInstalledJ2534DLLs(this.log);
+        this.AutoDetectSource = portName => DeviceFactory.AutoDetectSerialDevice(portName, this.log);
     }
 
     public System.Collections.ObjectModel.ObservableCollection<SerialPortInfo> SerialPorts { get; } = new();
@@ -67,6 +77,9 @@ public partial class DevicePickerViewModel : ObservableObject
     public partial bool Enable4x { get; set; }
 
     [ObservableProperty]
+    public partial bool Detecting { get; set; }
+
+    [ObservableProperty]
     public partial string Status { get; set; } = "Looking for interfaces...";
 
     partial void OnDeviceCategoryChanged(string value) => this.IsSerial = value == DeviceConfiguration.Constants.DeviceCategorySerial;
@@ -82,28 +95,37 @@ public partial class DevicePickerViewModel : ObservableObject
             this.SerialDeviceTypes.Add(deviceType);
         }
 
-        List<SerialPortInfo> ports = new List<SerialPortInfo>();
-        Task<List<SerialPortInfo>> portsTask = Task.Run(() => this.PortSource().ToList());
-        if (await portsTask.AwaitWithTimeout(TimeSpan.FromSeconds(5)))
+        try
         {
-            foreach (SerialPortInfo port in portsTask.Result)
+            List<SerialPortInfo> ports = new List<SerialPortInfo>();
+            Task<List<SerialPortInfo>> portsTask = Task.Run(() => this.PortSource().ToList());
+            if (await portsTask.AwaitWithTimeout(TimeSpan.FromSeconds(5)))
             {
-                this.SerialPorts.Add(port);
+                foreach (SerialPortInfo port in portsTask.Result)
+                {
+                    this.SerialPorts.Add(port);
+                }
             }
-        }
-        else
-        {
-            this.Status = "Listing the serial ports took too long. Close any program using one and open this window again.";
-        }
+            else
+            {
+                this.Status = "Listing the serial ports took too long. Close any program using one and open this window again.";
+            }
 
-        List<J2534Device> j2534 = new List<J2534Device>();
-        Task<List<J2534Device>> j2534Task = Task.Run(() => this.J2534Source().ToList());
-        if (await j2534Task.AwaitWithTimeout(TimeSpan.FromSeconds(5)))
-        {
-            foreach (J2534Device device in j2534Task.Result)
+            List<J2534Device> j2534 = new List<J2534Device>();
+            Task<List<J2534Device>> j2534Task = Task.Run(() => this.J2534Source().ToList());
+            if (await j2534Task.AwaitWithTimeout(TimeSpan.FromSeconds(5)))
             {
-                this.J2534Devices.Add(device);
+                foreach (J2534Device device in j2534Task.Result)
+                {
+                    this.J2534Devices.Add(device);
+                }
             }
+        }
+        catch (Exception exception)
+        {
+            // A faulted search (WMI or a J2534 driver misbehaving) must say so, not just leave an empty list.
+            this.Status = "Unable to list interfaces: " + exception.Message;
+            this.log.AddDebugMessage("Interface listing failed: " + exception);
         }
 
         // What was used last, if it is still on offer.
@@ -122,7 +144,68 @@ public partial class DevicePickerViewModel : ObservableObject
 
         if (this.Status == "Looking for interfaces...")
         {
-            this.Status = "Choose the interface, then press Connect.";
+            this.Status = "Found " + this.SerialPorts.Count + " serial port(s) and " + this.J2534Devices.Count +
+                          " J2534 driver(s). Choose the interface, then press Connect.";
+        }
+    }
+
+    /// <summary>
+    /// Probe the chosen port and see what answers, as PCM Hammer's picker does: opens the port, asks what is there, and
+    /// picks the matching device type. The probe's device is disposed afterwards, so Connect can open the port again.
+    /// </summary>
+    [RelayCommand]
+    private async Task AutoDetectAsync()
+    {
+        if (this.Detecting)
+        {
+            return;
+        }
+
+        if (this.DeviceCategory != DeviceConfiguration.Constants.DeviceCategorySerial || this.SelectedPort == null)
+        {
+            this.Status = "Choose the serial port the interface is on, then press Auto detect.";
+            return;
+        }
+
+        string port = this.SelectedPort.PortName ?? string.Empty;
+        this.Detecting = true;
+        try
+        {
+            this.Status = "Looking for an interface on " + port + " (a few seconds)...";
+            Device? detected = await Task.Run(() => this.AutoDetectSource(port));
+
+            if (detected == null)
+            {
+                this.Status = "Nothing identified on " + port + ". Check the interface is plugged in and powered, or choose the device type by hand.";
+                return;
+            }
+
+            // The probe opened the port; let go of what it found so Connect can open the port again.
+            string type = detected.GetDeviceType();
+            detected.Dispose();
+
+            // The detector names devices its own way ("OBDX Pro VT"); match that back onto the picker's list - exactly,
+            // then by prefix, which covers the model-specific names built on a catalog key.
+            DeviceDescriptor? descriptor = this.SerialDeviceTypes.FirstOrDefault(t => t.Key == type)
+                ?? this.SerialDeviceTypes.FirstOrDefault(t => type.StartsWith(t.Key, StringComparison.Ordinal));
+
+            if (descriptor == null)
+            {
+                this.Status = "Found " + type + " on " + port + ", which is not in this picker's list; choose the type by hand.";
+                return;
+            }
+
+            this.SelectedDeviceType = descriptor;
+            this.Status = "Found " + descriptor.DisplayName + " on " + port + ". Press Connect.";
+        }
+        catch (Exception exception)
+        {
+            this.Status = "Auto detect failed on " + port + ": " + exception.Message;
+            this.log.AddDebugMessage("Auto detect failed: " + exception);
+        }
+        finally
+        {
+            this.Detecting = false;
         }
     }
 
