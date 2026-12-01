@@ -68,6 +68,20 @@ public partial class VehicleViewModel : ObservableObject
     [ObservableProperty]
     public partial string Status { get; set; } = "Connect an interface to begin.";
 
+    // Section expansion. The vehicle details start collapsed (they are all "(not read yet)"), open themselves once read,
+    // and collapse again when the vehicle goes away; the new-project form stays out of the way until wanted.
+    [ObservableProperty]
+    public partial bool VehicleDetailsExpanded { get; set; }
+
+    [ObservableProperty]
+    public partial string VehicleDetailsHeaderText { get; set; } = "This vehicle's PCM — not read yet";
+
+    [ObservableProperty]
+    public partial string ProjectHeaderText { get; set; } = "Project — none";
+
+    [ObservableProperty]
+    public partial bool NewProjectExpanded { get; set; }
+
     // ── What the PCM says it is ───────────────────────────────────
 
     [ObservableProperty]
@@ -187,6 +201,7 @@ public partial class VehicleViewModel : ObservableObject
             }
 
             this.SaveChoice();    // the next start offers the same interface
+            this.VehicleDetailsExpanded = true;    // the details were just read: show them
             this.Status = "Connected to " + this.connection.Description + ".";
         }
         finally
@@ -210,6 +225,7 @@ public partial class VehicleViewModel : ObservableObject
             await this.busLease.ForgetAsync();
             this.connection.Disconnect();
             this.ClearIdentity();
+            this.VehicleDetailsExpanded = false;    // what it said is gone; the section keeps out of the way
             this.Status = "Disconnected.";
         }
         finally
@@ -333,6 +349,9 @@ public partial class VehicleViewModel : ObservableObject
 
         Response<string> voltage = await vehicle.QueryVoltage();
         this.Voltage = voltage.Status == ResponseStatus.Success ? voltage.Value + " V" : NotReported;
+
+        // The header carries the type, so the section can stay closed and still say what is connected.
+        this.VehicleDetailsHeaderText = "This vehicle's PCM — " + (os.Status == ResponseStatus.Success ? this.PcmType : "not read");
     }
 
     private void ClearIdentity()
@@ -346,6 +365,7 @@ public partial class VehicleViewModel : ObservableObject
         this.Bcc = "(not read yet)";
         this.Mec = "(not read yet)";
         this.Voltage = "(not read yet)";
+        this.VehicleDetailsHeaderText = "This vehicle's PCM — not read yet";
     }
 
     // ── Project commands ──────────────────────────────────────────
@@ -386,6 +406,7 @@ public partial class VehicleViewModel : ObservableObject
         string name = this.NewProjectName.Trim();
         if (name.Length == 0)
         {
+            this.NewProjectExpanded = true;    // show the person where the name goes
             this.Status = "Give the new project a name first.";
             return;
         }
@@ -403,6 +424,7 @@ public partial class VehicleViewModel : ObservableObject
         ProjectInfo created = this.projects.Create(draft);
         this.projects.Open(created);
         this.Status = "Project '" + created.DisplayName + "' created in " + created.ProjectFolder + ".";
+        this.NewProjectExpanded = false;    // done with the form until the next vehicle
 
         this.NewProjectName = string.Empty;
         this.NewProjectYear = string.Empty;
@@ -456,6 +478,7 @@ public partial class VehicleViewModel : ObservableObject
 
         ProjectInfo? open = this.projects.Project;
         this.CurrentProjectTitle = open?.DisplayName ?? "none";
+        this.ProjectHeaderText = "Project — " + (open?.DisplayName ?? "none");
         this.CurrentProjectSummary = open == null
             ? "Open or make a project; its reads, tunes and recordings are kept in it."
             : open.Summary + ". Reads, tunes and recordings are in " + open.ProjectFolder + ".";

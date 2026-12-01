@@ -83,6 +83,11 @@ public class VehicleViewModelTests : IDisposable
         Assert.Equal("123", viewModel.Mec);
         Assert.True(viewModel.Voltage.Length > 0);
         Assert.Equal(1, this.saveCalls);                                 // remembered for the next start
+
+        // The details were just read, so the section opened itself and says what it found.
+        Assert.True(viewModel.VehicleDetailsExpanded);
+        Assert.StartsWith("This vehicle's PCM — ", viewModel.VehicleDetailsHeaderText);
+        Assert.DoesNotContain("not read", viewModel.VehicleDetailsHeaderText);
     }
 
     [Fact]
@@ -96,6 +101,8 @@ public class VehicleViewModelTests : IDisposable
         Assert.Equal("Not connected", viewModel.ConnectionText);
         Assert.Equal(NotReadYet, viewModel.Vin);
         Assert.Equal(NotReadYet, viewModel.Osid);
+        Assert.False(viewModel.VehicleDetailsExpanded);    // nothing left to show
+        Assert.EndsWith("not read yet", viewModel.VehicleDetailsHeaderText);
     }
 
     [Fact]
@@ -162,7 +169,9 @@ public class VehicleViewModelTests : IDisposable
         Assert.NotNull(projects.Project);
         Assert.Equal("Commodore VT", projects.Project!.DisplayName);
         Assert.Equal("Commodore VT", viewModel.CurrentProjectTitle);
+        Assert.Equal("Project — Commodore VT", viewModel.ProjectHeaderText);
         Assert.Equal(string.Empty, viewModel.NewProjectName);    // the form is cleared
+        Assert.False(viewModel.NewProjectExpanded);              // done with it until the next vehicle
         Assert.Contains(viewModel.Projects, p => p.DisplayName == "Commodore VT");
     }
 
@@ -176,6 +185,7 @@ public class VehicleViewModelTests : IDisposable
         viewModel.CreateProjectCommand.Execute(null);
 
         Assert.Null(projects.Project);
+        Assert.True(viewModel.NewProjectExpanded);    // the form opened, to show where the name goes
         Assert.Contains("name", viewModel.Status);
         Assert.Empty(viewModel.Projects);
     }

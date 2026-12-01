@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.LogicalTree;
 using Avalonia.Platform.Storage;
 using PcmSuite.App.Services;
 
@@ -7,38 +6,45 @@ namespace PcmSuite.App.Pages.Vehicle;
 
 /// <summary>
 /// The Vehicle page's view: everything it decides is in <see cref="VehicleViewModel"/>; this only hands the view model the
-/// two things only a view can do - show the picker window, and show the operating system's folder chooser.
+/// two things only a view can do - show the picker window, and show the operating system's folder chooser. The hooks are
+/// wired lazily, when the person presses a button: at that point the page is in a shown window and its TopLevel is known
+/// (wiring at attach time raced the window's own setup and silently wired nothing).
 /// </summary>
 public partial class VehiclePage : UserControl
 {
-    private bool pickersWired;
-
     public VehiclePage()
     {
         this.InitializeComponent();
-        this.AttachedToLogicalTree += (_, _) => this.WirePickers();
     }
 
     /// <summary>The view model this page shows.</summary>
     public VehicleViewModel ViewModel => (VehicleViewModel)this.DataContext!;
 
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        this.WirePickers();
+    }
+
+    /// <summary>
+    /// Give the view model the two view-only abilities. Idempotent; safe to call before the page is in a window, because
+    /// the window is only looked up when the person actually presses something.
+    /// </summary>
     private void WirePickers()
     {
-        if (this.pickersWired || this.DataContext is not VehicleViewModel viewModel)
+        if (this.DataContext is not VehicleViewModel viewModel)
         {
             return;
         }
-
-        Window? window = TopLevel.GetTopLevel(this) as Window;
-        if (window == null)
-        {
-            return;
-        }
-
-        this.pickersWired = true;
 
         viewModel.PickDevice = async () =>
         {
+            Window? window = TopLevel.GetTopLevel(this) as Window;
+            if (window == null)
+            {
+                return null;
+            }
+
             DevicePickerWindow picker = new DevicePickerWindow(viewModel.CreatePickerViewModel());
             await picker.ShowDialog(window);
             return picker.Result;
@@ -46,6 +52,12 @@ public partial class VehiclePage : UserControl
 
         viewModel.PickFolder = async () =>
         {
+            Window? window = TopLevel.GetTopLevel(this) as Window;
+            if (window == null)
+            {
+                return null;
+            }
+
             FolderPickerOpenOptions options = new FolderPickerOpenOptions
             {
                 Title = "Choose the folder the projects are kept in",
