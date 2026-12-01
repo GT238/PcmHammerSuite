@@ -10,6 +10,11 @@ namespace PcmSuite.App.Services;
 /// (src/PcmSuite.Desktop/LoggerPause.cs), moved onto PCM Hammer's <see cref="LoggingController"/> directly so it needs no
 /// screen. Short exchanges that must not disturb a running session (reading or clearing trouble codes) do not take a lease:
 /// they use the controller's BorrowBusAsync, which suspends the stream for a moment without stopping it.
+///
+/// An operation that may change the PCM (a write) is different: the operating system may be a different one afterwards, so
+/// the old controller and columns must not be restarted. The caller passes mayChangePcm and, when the lease is handed back,
+/// <see cref="PcmMayHaveChanged"/> tells the Log page to rebuild (query the operating system again, rebuild the parameters
+/// and a new controller) and whether logging should start again once it has.
 /// </summary>
 public sealed class BusLease
 {
@@ -48,6 +53,14 @@ public sealed class BusLease
     public bool IsPaused => this.paused;
 
     /// <summary>
+    /// Raised when a lease that may have changed the PCM (a write) is handed back, instead of a resume. The flag is
+    /// whether logging was running when the lease was taken: the Log page rebuilds - query the operating system again,
+    /// rebuild the parameters and a new controller - and starts logging again if the flag is set. Raised on the thread
+    /// that handed the lease back.
+    /// </summary>
+    public event Action<bool>? PcmMayHaveChanged;
+
+    /// <summary>
     /// Tell the lease what the Log page is logging, so a pause can remember it and a resume can start the same thing again.
     /// Called whenever the pair changes: when the controller is created for a connection, and when the logged columns
     /// change (including a live Reconfigure). Null when there is nothing to pause.
@@ -59,11 +72,12 @@ public sealed class BusLease
     }
 
     /// <summary>
-    /// Take the interface for a whole-bus operation (read, write, verify). Pauses logging if it is running - the purpose
-    /// names the operation in the log - and the returned lease resumes logging in the background when disposed. A second
-    /// caller waits here until the first lease is disposed.
+    /// Take the interface for a whole-bus operation. Pauses logging if it is running - the purpose names the operation in
+    /// the log - and the returned lease hands the interface back on Dispose. A read or verify passes mayChangePcm: false
+    /// and logging resumes as before; a write passes true, and the Log page rebuilds instead of resuming (the operating
+    /// system may have changed). A second caller waits here until the first lease is disposed.
     /// </summary>
-    public async Task<IDisposable> AcquireAsync(string purpose)
+    public async Task<IDisposable> AcquireAsync(string purpose, bool mayChangePcm)
     {
         await this.oneAtATime.WaitAsync();
         try
@@ -79,7 +93,7 @@ public sealed class BusLease
                     "Logging paused while the " + purpose + " uses the interface. It resumes when the " + purpose + " is done.");
             }
 
-            return new Lease(this);
+            return new Lease(this, mayChangePcm);
         }
         catch
         {
@@ -114,6 +128,18 @@ public sealed class BusLease
         CancellationTokenSource cts = new CancellationTokenSource();
         this.resuming = cts;
         this.Resuming = this.ResumeAsync(logging, columns, cts.Token);
+    }
+
+    /// <summary>
+    /// A lease that may have changed the PCM (a write) is done: the old controller and columns must not be restarted,
+    /// because the operating system may be a different one now. Forget the pause and leave the rest to the Log page, which
+    /// is told whether it was logging (and so whether to start again once it has rebuilt).
+    /// </summary>
+    private void InvalidateAfterWrite()
+    {
+        bool wasLogging = this.paused;
+        this.paused = false;
+        this.PcmMayHaveChanged?.Invoke(wasLogging);
     }
 
     private async Task ResumeAsync(LoggingController logging, IReadOnlyList<LogColumn> columns, CancellationToken token)
@@ -199,15 +225,18 @@ public sealed class BusLease
         this.resuming = null;
     }
 
-    /// <summary>A held lease: the interface belongs to whoever has it, and disposing it starts the resume.</summary>
+    /// <summary>A held lease: the interface belongs to whoever has it, and disposing it resumes logging or, after an
+    /// operation that may have changed the PCM, tells the Log page to rebuild instead.</summary>
     private sealed class Lease : IDisposable
     {
         private readonly BusLease owner;
+        private readonly bool mayChangePcm;
         private bool disposed;
 
-        public Lease(BusLease owner)
+        public Lease(BusLease owner, bool mayChangePcm)
         {
             this.owner = owner;
+            this.mayChangePcm = mayChangePcm;
         }
 
         public void Dispose()
@@ -220,7 +249,14 @@ public sealed class BusLease
             this.disposed = true;
             try
             {
-                this.owner.ResumeAfterLease();
+                if (this.mayChangePcm)
+                {
+                    this.owner.InvalidateAfterWrite();
+                }
+                else
+                {
+                    this.owner.ResumeAfterLease();
+                }
             }
             finally
             {

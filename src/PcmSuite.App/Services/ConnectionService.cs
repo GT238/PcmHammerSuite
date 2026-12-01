@@ -44,6 +44,10 @@ public sealed class ConnectionService
         ? "Not connected"
         : this.Device.GetDeviceType() + (this.Enable4x ? " (4x enabled)" : string.Empty);
 
+    /// <summary>How long to wait for the interface to answer an Initialize. A defunct port can open and never answer;
+    /// ten seconds is the limit PCM Hammer's Vehicle.ResetConnection uses for the same reason.</summary>
+    public TimeSpan InitializeTimeout { get; init; } = TimeSpan.FromSeconds(10);
+
     /// <summary>The 4x read/write setting: on, the interface talks four times faster once the PCM agrees to it.</summary>
     public bool Enable4x
     {
@@ -84,9 +88,44 @@ public sealed class ConnectionService
             return false;
         }
 
-        if (!await device.Initialize())
+        if (!await this.OpenDeviceAsync(device, selection.Describe()))
         {
-            this.log.AddUserMessage("Unable to initialize " + selection.Describe() + ".");
+            return false;
+        }
+
+        this.Selection = selection;
+        return true;
+    }
+
+    /// <summary>
+    /// Open an interface that is already built: initialize it within the limit and, on success, build the vehicle on it.
+    /// The selection path builds the device first and comes here; the tests come here directly to try devices of their
+    /// own, such as one whose Initialize never finishes. False leaves the connection closed. (The tests' devices have no
+    /// selection, so Selection stays None for them.)
+    /// </summary>
+    internal async Task<bool> OpenDeviceAsync(Device device, string description)
+    {
+        InitializeOutcome outcome;
+        try
+        {
+            outcome = await this.InitializeInTime(device);
+        }
+        catch (Exception exception)
+        {
+            this.log.AddUserMessage("Unable to initialize " + description + ": " + exception.Message);
+            this.log.AddDebugMessage(exception.ToString());
+            device.Dispose();    // an initialize that failed is not coming back; the port is released regardless
+            return false;
+        }
+
+        if (outcome != InitializeOutcome.Ok)
+        {
+            this.log.AddUserMessage(outcome == InitializeOutcome.TimedOut
+                ? this.TimeoutMessage
+                : "Unable to initialize " + description + ".");
+
+            // The timed-out Initialize is still unwinding on its own; the port is released anyway, which is what PCM
+            // Hammer does after its ResetConnection gives up.
             device.Dispose();
             return false;
         }
@@ -102,8 +141,7 @@ public sealed class ConnectionService
 
         this.Device = device;
         this.Vehicle = vehicle;
-        this.Selection = selection;
-        this.log.AddUserMessage("Connected to " + selection.Describe() + (this.Enable4x ? " (4x enabled)." : "."));
+        this.log.AddUserMessage("Connected to " + description + (this.Enable4x ? " (4x enabled)." : "."));
         this.log.AddDebugMessage("Vehicle pipeline established for: " + device.GetDeviceType());
         this.Changed?.Invoke();
         return true;
@@ -156,10 +194,25 @@ public sealed class ConnectionService
             return false;
         }
 
-        bool ok = await this.Device.Initialize();
+        InitializeOutcome outcome;
+        try
+        {
+            outcome = await this.InitializeInTime(this.Device);
+        }
+        catch (Exception exception)
+        {
+            this.log.AddUserMessage("The interface did not re-initialize: " + exception.Message);
+            this.log.AddDebugMessage(exception.ToString());
+            this.Changed?.Invoke();
+            return false;
+        }
+
+        bool ok = outcome == InitializeOutcome.Ok;
         this.log.AddUserMessage(ok
             ? "Interface re-initialized."
-            : "The interface did not re-initialize. Disconnect and connect again, and check it is plugged in and not in use elsewhere.");
+            : outcome == InitializeOutcome.TimedOut
+                ? this.TimeoutMessage + " Disconnect and connect again."
+                : "The interface did not re-initialize. Disconnect and connect again, and check it is plugged in and not in use elsewhere.");
         this.Changed?.Invoke();
         return ok;
     }
@@ -186,5 +239,34 @@ public sealed class ConnectionService
         this.Vehicle = null;
         this.Selection = DeviceSelection.None;
         this.Changed?.Invoke();
+    }
+
+    /// <summary>What came of an Initialize: it answered (Ok), refused, or did not answer within the limit (TimedOut).</summary>
+    private enum InitializeOutcome
+    {
+        Ok,
+        Refused,
+        TimedOut,
+    }
+
+    private string TimeoutMessage =>
+        "The interface did not answer within " + (int)this.InitializeTimeout.TotalSeconds +
+        " seconds. Check it is plugged in, powered, and not in use elsewhere.";
+
+    /// <summary>
+    /// Initialize the device, but not forever. Initialize's task is left alone when the limit passes and its result is not
+    /// read: on an incomplete task that blocks until it finishes, and its continuations resume on the calling thread - often
+    /// the UI thread - so that block can deadlock the whole app. The same ten-second rule PCM Hammer's
+    /// Vehicle.ResetConnection follows, and for the same reason: a defunct port can open and never answer.
+    /// </summary>
+    private async Task<InitializeOutcome> InitializeInTime(Device device)
+    {
+        Task<bool> initialize = device.Initialize();
+        if (!await initialize.AwaitWithTimeout(this.InitializeTimeout))
+        {
+            return InitializeOutcome.TimedOut;
+        }
+
+        return initialize.Result ? InitializeOutcome.Ok : InitializeOutcome.Refused;
     }
 }

@@ -7,8 +7,9 @@ namespace PcmSuite.App.Tests;
 /// <summary>
 /// The connection service owns the one Device and the Vehicle built on it. PCM Hammer's MockDevice stands in for the
 /// interface, reached the same way the app reaches real hardware: through DeviceFactory with a DeviceSelection naming the
-/// mock port. The saving of a choice to settings is not tested here: it writes the per-user configuration, which tests
-/// must not fill with mock devices.
+/// mock port. The tests of the initialize limit come in through OpenDeviceAsync instead, because that is where a device
+/// built by hand - one that never answers - can be tried. The saving of a choice to settings is not tested here: it writes
+/// the per-user configuration, which tests must not fill with mock devices.
 /// </summary>
 public class ConnectionServiceTests
 {
@@ -138,5 +139,53 @@ public class ConnectionServiceTests
         // Nothing connected: nothing to save, and no settings file written for a mock device to pollute.
         connection.SaveSelectionToSettings();
         Assert.False(connection.IsConnected);
+    }
+
+    /// <summary>An interface that answers the first Initialize and then stops answering: the re-initialize case.</summary>
+    private sealed class HangsAfterFirstInitialize : MockDevice
+    {
+        private int calls;
+        public HangsAfterFirstInitialize(ILogger logger) : base(new MockPort(logger), logger) { }
+
+        public override Task<bool> Initialize() =>
+            ++this.calls == 1 ? Task.FromResult(true) : new TaskCompletionSource<bool>().Task;
+    }
+
+    /// <summary>An interface that never answers an Initialize: a defunct port that opens but never says anything.</summary>
+    private sealed class HangsForever : MockDevice
+    {
+        public HangsForever(ILogger logger) : base(new MockPort(logger), logger) { }
+
+        public override Task<bool> Initialize() => new TaskCompletionSource<bool>().Task;
+    }
+
+    [Fact]
+    public async Task Connect_GivesUp_WhenTheDeviceNeverAnswers_InsteadOfWaitingForever()
+    {
+        AppLog log = new AppLog();
+        ConnectionService connection = new ConnectionService(log) { InitializeTimeout = TimeSpan.FromMilliseconds(250) };
+        HangsForever device = new HangsForever(log);
+
+        // If the service ever waited on the Initialize after all, the guard below fails the test rather than hanging it.
+        bool connected = await connection.OpenDeviceAsync(device, "the hung device").WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.False(connected);
+        Assert.False(connection.IsConnected);    // the half-open interface was released, not kept
+        Assert.Contains(log.Entries, e => !e.IsDebug && e.Message.Contains("did not answer within"));
+    }
+
+    [Fact]
+    public async Task Reinitialize_GivesUp_WhenTheDeviceStopsAnswering_AndLeavesItOpen()
+    {
+        AppLog log = new AppLog();
+        ConnectionService connection = new ConnectionService(log) { InitializeTimeout = TimeSpan.FromMilliseconds(250) };
+        HangsAfterFirstInitialize device = new HangsAfterFirstInitialize(log);
+
+        Assert.True(await connection.OpenDeviceAsync(device, "the device"));
+        bool again = await connection.ReinitializeAsync().WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.False(again);
+        Assert.True(connection.IsConnected);    // it stays open either way; the page offers Disconnect
+        Assert.Contains(log.Entries, e => !e.IsDebug && e.Message.Contains("did not answer within"));
     }
 }

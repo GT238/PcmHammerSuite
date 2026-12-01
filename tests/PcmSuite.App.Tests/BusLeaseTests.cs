@@ -50,7 +50,7 @@ public class BusLeaseTests
         AppLog log = new AppLog();
         BusLease lease = new BusLease(log);
 
-        using IDisposable held = await lease.AcquireAsync("read");
+        using IDisposable held = await lease.AcquireAsync("read", mayChangePcm: false);
 
         Assert.False(lease.IsPaused);
         Assert.Same(Task.CompletedTask, lease.Resuming);    // no resume was started
@@ -65,11 +65,13 @@ public class BusLeaseTests
         IReadOnlyList<LogColumn> columns = Columns();
         BusLease lease = new BusLease(log) { Attempts = 2, RetryDelay = TimeSpan.FromMilliseconds(1) };
         lease.SetLogging(controller, columns);
+        int toldToRebuild = 0;
+        lease.PcmMayHaveChanged += _ => toldToRebuild++;
 
         controller.Start(columns);    // the loop is running: it works the PCM until its session opens or fails
         Assert.True(controller.IsRunning);
 
-        IDisposable held = await lease.AcquireAsync("read");
+        IDisposable held = await lease.AcquireAsync("read", mayChangePcm: false);
         Assert.True(lease.IsPaused);
         Assert.False(controller.IsRunning);    // StopAsync waited for the loop to release the bus
         Assert.Contains(log.Entries, e => !e.IsDebug && e.Message.Contains("Logging paused while the read uses the interface"));
@@ -80,6 +82,7 @@ public class BusLeaseTests
         Assert.False(controller.IsRunning);
         Assert.Contains(log.Entries, e => !e.IsDebug && e.Message.Contains("Waiting for the PCM to answer"));
         Assert.Contains(log.Entries, e => !e.IsDebug && e.Message.StartsWith("Logging could not resume"));
+        Assert.Equal(0, toldToRebuild);    // a read resumes logging; the page is not told to rebuild
     }
 
     [Fact]
@@ -88,15 +91,61 @@ public class BusLeaseTests
         AppLog log = new AppLog();
         BusLease lease = new BusLease(log);
 
-        IDisposable held = await lease.AcquireAsync("read");
+        IDisposable held = await lease.AcquireAsync("read", mayChangePcm: false);
 
-        Task<IDisposable> waiting = lease.AcquireAsync("write");
+        Task<IDisposable> waiting = lease.AcquireAsync("write", mayChangePcm: true);
         await Task.Delay(200);
         Assert.False(waiting.IsCompleted);    // one talker: the second caller has not got in yet
 
         held.Dispose();
         using IDisposable second = await waiting;
         Assert.True(waiting.IsCompleted);
+    }
+
+    [Fact]
+    public async Task Acquire_ForAWrite_DoesNotResumeTheOldLogging_ThePageMustRebuild()
+    {
+        (AppLog log, Vehicle vehicle) = await BuildVehicle();
+        LoggingController controller = new LoggingController(vehicle, osid: 12221588, log);
+        IReadOnlyList<LogColumn> columns = Columns();
+        BusLease lease = new BusLease(log);
+        lease.SetLogging(controller, columns);
+        bool? toldWasLogging = null;
+        int told = 0;
+        lease.PcmMayHaveChanged += wasLogging => { told++; toldWasLogging = wasLogging; };
+
+        controller.Start(columns);
+        IDisposable held = await lease.AcquireAsync("write", mayChangePcm: true);
+        Assert.True(lease.IsPaused);
+        Assert.False(controller.IsRunning);
+
+        held.Dispose();
+        Assert.Same(Task.CompletedTask, lease.Resuming);    // no resume was started
+        Assert.False(lease.IsPaused);
+        Assert.False(controller.IsRunning);                 // ...so nothing was restarted either
+        Assert.Equal(1, told);
+        Assert.True(toldWasLogging);                        // the page is told it was logging: start again after rebuilding
+        Assert.DoesNotContain(log.Entries, e => e.Message.Contains("Waiting for the PCM to answer"));
+        Assert.DoesNotContain(log.Entries, e => e.Message.StartsWith("Logging could not resume"));
+    }
+
+    [Fact]
+    public async Task Acquire_ForAWrite_WithNothingLogging_StillTellsThePageToRebuild()
+    {
+        (AppLog log, Vehicle vehicle) = await BuildVehicle();
+        LoggingController controller = new LoggingController(vehicle, osid: 12221588, log);
+        BusLease lease = new BusLease(log);
+        lease.SetLogging(controller, Columns());            // built, but not started: nothing to pause
+        bool? toldWasLogging = null;
+        lease.PcmMayHaveChanged += wasLogging => toldWasLogging = wasLogging;
+
+        using IDisposable held = await lease.AcquireAsync("write", mayChangePcm: true);
+        Assert.False(lease.IsPaused);
+
+        held.Dispose();
+        Assert.Same(Task.CompletedTask, lease.Resuming);
+        Assert.False(controller.IsRunning);                 // nothing was started behind the page's back
+        Assert.False(toldWasLogging);                       // the parameters may be stale all the same
     }
 
     [Fact]
@@ -109,7 +158,7 @@ public class BusLeaseTests
         lease.SetLogging(controller, columns);
 
         controller.Start(columns);
-        IDisposable held = await lease.AcquireAsync("read");
+        IDisposable held = await lease.AcquireAsync("read", mayChangePcm: false);
         Assert.True(lease.IsPaused);
 
         await lease.ForgetAsync();    // the interface is going away
