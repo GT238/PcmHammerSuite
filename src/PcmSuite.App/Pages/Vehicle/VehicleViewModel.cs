@@ -82,6 +82,94 @@ public partial class VehicleViewModel : ObservableObject
     [ObservableProperty]
     public partial bool NewProjectExpanded { get; set; }
 
+    // Editing the open project's details: the form is loaded from the project when it opens, and saved back on demand.
+    // The folder keeps its name; Name is the project's display name, as in the Tuner.
+    [ObservableProperty]
+    public partial bool EditDetailsExpanded { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasOpenProject { get; set; }
+
+    [ObservableProperty]
+    public partial string EditName { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string EditYear { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string EditMake { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string EditModel { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string EditEngine { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string EditVin { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string EditNotes { get; set; } = string.Empty;
+
+    partial void OnEditDetailsExpandedChanged(bool value)
+    {
+        if (value)
+        {
+            this.LoadEditFields();
+        }
+    }
+
+    private void LoadEditFields()
+    {
+        if (this.projects.Project is not { } project)
+        {
+            return;
+        }
+
+        this.EditName = project.Name;
+        this.EditYear = project.Year;
+        this.EditMake = project.Make;
+        this.EditModel = project.Model;
+        this.EditEngine = project.Engine;
+        this.EditVin = project.Vin;
+        this.EditNotes = project.Notes;
+    }
+
+    /// <summary>Write the edited details back to the open project (project.json on disk included).</summary>
+    [RelayCommand]
+    private void SaveProjectDetails()
+    {
+        if (this.Busy)
+        {
+            return;
+        }
+
+        if (this.projects.Project is not { } project)
+        {
+            this.Status = "No project is open.";
+            return;
+        }
+
+        string name = this.EditName.Trim();
+        if (name.Length == 0)
+        {
+            this.Status = "The project still needs a name.";
+            return;
+        }
+
+        project.Name = name;
+        project.Year = this.EditYear.Trim();
+        project.Make = this.EditMake.Trim();
+        project.Model = this.EditModel.Trim();
+        project.Engine = this.EditEngine.Trim();
+        project.Vin = this.EditVin.Trim();
+        project.Notes = this.EditNotes;
+        project.Save();
+
+        this.RefreshProjects();
+        this.Status = "Details of '" + project.DisplayName + "' saved. (The project folder keeps its name.)";
+    }
+
     // ── What the PCM says it is ───────────────────────────────────
 
     [ObservableProperty]
@@ -482,6 +570,12 @@ public partial class VehicleViewModel : ObservableObject
         ProjectInfo? open = this.projects.Project;
         this.CurrentProjectTitle = open?.DisplayName ?? "none";
         this.ProjectHeaderText = "Project — " + (open?.DisplayName ?? "none");
+        this.HasOpenProject = open != null;
+        if (open != null && this.EditDetailsExpanded)
+        {
+            this.LoadEditFields();    // the open project changed under an open form: show the new one
+        }
+
         this.CurrentProjectSummary = open == null
             ? "Open or make a project; its reads, tunes and recordings are kept in it."
             : open.Summary + ". Reads, tunes and recordings are in " + open.ProjectFolder + ".";

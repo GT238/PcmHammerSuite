@@ -244,4 +244,83 @@ public class VehicleViewModelTests : IDisposable
 
         Assert.Equal(before, viewModel.ProjectsFolderText);
     }
+
+    // ── Editing the open project's details ───────────────────────────
+
+    [Fact]
+    public void OpeningTheEditForm_FillsItWithTheOpenProjectsDetails()
+    {
+        AppLog log = new AppLog();
+        ProjectService projects = new ProjectService();
+        VehicleViewModel viewModel = this.MakeViewModel(projects: projects);
+        projects.Open(projects.Create(new ProjectInfo
+        {
+            Name = "Commodore VT",
+            Year = "1998",
+            Make = "Holden",
+            Engine = "5.7 V8 LS1",
+            Notes = "bench car",
+        }));
+
+        viewModel.EditDetailsExpanded = true;
+
+        Assert.Equal("Commodore VT", viewModel.EditName);
+        Assert.Equal("1998", viewModel.EditYear);
+        Assert.Equal("Holden", viewModel.EditMake);
+        Assert.Equal("5.7 V8 LS1", viewModel.EditEngine);
+        Assert.Equal("bench car", viewModel.EditNotes);
+    }
+
+    [Fact]
+    public async Task SaveProjectDetails_WritesTheEdits_AndTheTitleFollows()
+    {
+        AppLog log = new AppLog();
+        ProjectService projects = new ProjectService();
+        VehicleViewModel viewModel = this.MakeViewModel(projects: projects);
+        ProjectInfo project = projects.Create(new ProjectInfo { Name = "Commodore VT" });
+        projects.Open(project);
+
+        viewModel.EditDetailsExpanded = true;
+        viewModel.EditName = "My Impala P01";
+        viewModel.EditYear = "1999";
+        viewModel.EditMake = "Pontiac";
+        viewModel.SaveProjectDetailsCommand.Execute(null);
+
+        Assert.Equal("My Impala P01", projects.Project!.DisplayName);      // the open project was edited in place
+        Assert.Equal("My Impala P01", viewModel.CurrentProjectTitle);      // the page followed
+        Assert.Contains(viewModel.Projects, p => p.DisplayName == "My Impala P01");    // the list followed
+
+        ProjectInfo reread = ProjectInfo.Load(project.ProjectFolder)!;     // and it reached project.json on disk
+        Assert.Equal("My Impala P01", reread.Name);
+        Assert.Equal("1999", reread.Year);
+        Assert.Equal("Pontiac", reread.Make);
+        Assert.Contains("saved", viewModel.Status);
+    }
+
+    [Fact]
+    public void SaveProjectDetails_WithNoName_SaysSo_AndChangesNothing()
+    {
+        AppLog log = new AppLog();
+        ProjectService projects = new ProjectService();
+        VehicleViewModel viewModel = this.MakeViewModel(projects: projects);
+        ProjectInfo project = projects.Create(new ProjectInfo { Name = "Commodore VT" });
+        projects.Open(project);
+        viewModel.EditName = "   ";
+
+        viewModel.SaveProjectDetailsCommand.Execute(null);
+
+        Assert.Equal("Commodore VT", projects.Project!.DisplayName);
+        Assert.Contains("name", viewModel.Status);
+    }
+
+    [Fact]
+    public void SaveProjectDetails_WithNoProjectOpen_SaysSo()
+    {
+        AppLog log = new AppLog();
+        VehicleViewModel viewModel = this.MakeViewModel();
+
+        viewModel.SaveProjectDetailsCommand.Execute(null);
+
+        Assert.Contains("No project is open", viewModel.Status);
+    }
 }
