@@ -10,7 +10,10 @@ Unlike the standalone Tuner download, **this build can talk to a PCM and can fla
 1. Unzip anywhere and run `PcmSuite.exe`. Nothing needs installing.
 2. **Kernel files are not included in this download** (PCM Hammer only allows them in its own official releases). Copy the `Kernel-*.bin` files from an official PCM Hammer release into the folder that holds `PcmSuite.exe`. A suite you build yourself on Windows builds them in (see the README).
    Without them the Flash tab cannot read or write, and the status bar at the bottom says so. The Tuner and Logger do not need them.
-3. Make a project in the Tuner tab (menu, then Projects...). Reads, edits and logs for one vehicle then live in one folder under `Documents\PcmSuite Projects`.
+3. On the **Setup** tab: **Connect...** the interface (your device picker; Flash and Logger both use it), and make or open a project. Reads, edits
+   and logs for one vehicle then live in one folder under the projects folder (`Documents\PcmSuite Projects` unless changed there). Setup also
+   holds the Logger's view settings and your settings window; in the suite the Logger's Connect button and Configuration tab, and the Flash tab's
+   Device panel, are not shown.
 
 ## How it is put together
 

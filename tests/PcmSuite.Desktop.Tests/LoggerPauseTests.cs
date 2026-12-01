@@ -12,6 +12,9 @@ namespace PcmSuite.Desktop.Tests;
 /// </summary>
 public class LoggerPauseTests
 {
+    // PCM Hammer's view models post to Avalonia's UI thread: make sure the headless session owns it first.
+    public LoggerPauseTests() => _ = HeadlessUi.Session;
+
     private sealed class QuietLogger : ILogger
     {
         public void AddUserMessage(string message) { }

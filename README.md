@@ -55,7 +55,7 @@ Developed and tested on Windows. On Linux (Pop!_OS 24.04) it builds, the tests p
 
 ## Where things are kept
 
-- Projects, the XDF library and the Reference BINs folder: `Documents\PcmSuite Projects`.
+- Projects, the XDF library and the Reference BINs folder: `Documents\PcmSuite Projects`, or another folder chosen on the Setup tab (kept in `projects-folder.txt` in the settings folder).
 - Settings, and crash logs: `%APPDATA%\PcmSuite` (on Linux, the matching folder under `~/.config`).
 
 ## Reporting a problem
@@ -70,7 +70,7 @@ A prototype, built by one person. Please read this before you flash anything.
 - Not yet tried on a real vehicle log: the log map and the VE wizard (the log reader itself has been run on real Logger files, which were engine-off logs).
 - **Find tables from a similar BIN** has been measured on one pair of operating systems (two P01 families). Other families (P59, E38...) are untried. Please say how it does on yours.
 - Not yet tried in the live app: a BIN opened without its XDF.
-- **One connection and one project for every tab.** The bar at the top holds the interface (connect once; Flash and Logger both use it) and the project (Flash reads are saved in its `reads` folder and its file picker starts there, the Logger records into its `logs` folder, the Tuner opens its BINs). One screen talks to the PCM at a time: the Logger keeps logging across tabs and pauses only while a Flash operation runs, then reconnects by itself. This needs small additions to PCM Hammer's Flash and Logger screens, on the `suite-integration` branch of the PCM Hammer fork the submodule points at (see [docs/UPSTREAM-PROPOSALS.md](docs/UPSTREAM-PROPOSALS.md)). Tested with PCM Hammer's mock interface; not yet on a vehicle.
+- **One connection and one project for every tab, on the Setup tab** (the bar at the top shows them): the interface (connect once; Flash and Logger both use it) and the project (Flash reads are saved in its `reads` folder and its file picker starts there, the Logger records into its `logs` folder, the Tuner opens its BINs). One screen talks to the PCM at a time: the Logger keeps logging across tabs and pauses only while a Flash operation runs, then reconnects by itself. This needs small additions to PCM Hammer's Flash and Logger screens, on the `suite-integration` branch of the PCM Hammer fork the submodule points at (see [docs/UPSTREAM-PROPOSALS.md](docs/UPSTREAM-PROPOSALS.md)). Tested with PCM Hammer's mock interface, and on a bench P01 with an OBDX Pro VT: connect, log, record into the project, and a Verify on Flash with logging paused and resumed by itself.
 - Not done yet: equation overrides for a bad XDF scaling, and a settings screen.
 
 ## Credits and licence

@@ -12,6 +12,9 @@ namespace PcmSuite.Desktop.Tests;
 /// </summary>
 public class SharedConnectionTests
 {
+    // PCM Hammer's view models post to Avalonia's UI thread: make sure the headless session owns it first.
+    public SharedConnectionTests() => _ = HeadlessUi.Session;
+
     /// <summary>PCM Hammer's mock interface, counting how often it is closed.</summary>
     private sealed class CountingDevice(ILogger logger) : MockDevice(new MockPort(logger), logger)
     {
