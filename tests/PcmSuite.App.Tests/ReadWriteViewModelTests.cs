@@ -169,4 +169,40 @@ public class ReadWriteViewModelTests : IDisposable
         Assert.Contains("failed validation", viewModel.Status);
         Assert.False(viewModel.Busy);
     }
+
+    // ── The operation log ────────────────────────────────────────────
+
+    [Fact]
+    public void OperationLog_FollowsTheEngines_AndStaysBounded()
+    {
+        (AppLog log, ConnectionService connection, BusLease lease, ProjectService projects) = MakeServices();
+        ReadWriteViewModel viewModel = new ReadWriteViewModel(log, connection, lease, projects);
+
+        for (int n = 0; n < ReadWriteViewModel.OperationLogLines + 50; n++)
+        {
+            log.AddDebugMessage("line " + n);
+        }
+
+        Assert.Equal(ReadWriteViewModel.OperationLogLines, viewModel.OperationLog.Count);    // bounded
+        Assert.Equal("line 50", viewModel.OperationLog[0].Message);              // the oldest survivors
+        Assert.Equal("line " + (ReadWriteViewModel.OperationLogLines + 49), viewModel.OperationLog[^1].Message);
+        Assert.True(viewModel.OperationLog[^1].IsDebug);
+    }
+
+    [Fact]
+    public async Task AnOperation_StartsTheLogClean()
+    {
+        (AppLog log, ConnectionService connection, BusLease lease, ProjectService projects) = MakeServices();
+        projects.Open(projects.Create(new ProjectInfo { Name = "Commodore VT" }));
+        ReadWriteViewModel viewModel = new ReadWriteViewModel(log, connection, lease, projects);
+        log.AddUserMessage("stale line from earlier");
+
+        // A read with nothing connected returns at once; the log still starts clean for the next operation.
+        await viewModel.ReadCommand.ExecuteAsync(null);
+        viewModel.BeginOperationLog();
+        Assert.Empty(viewModel.OperationLog);
+
+        log.AddUserMessage("fresh line");
+        Assert.Single(viewModel.OperationLog);
+    }
 }

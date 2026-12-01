@@ -29,6 +29,15 @@ public partial class ReadWritePage : UserControl
             return;
         }
 
+        // Keep the operation log showing the newest line while an operation streams by.
+        viewModel.OperationLog.CollectionChanged += (_, _) =>
+        {
+            if (this.OperationLogList.Items.Count > 0)
+            {
+                this.OperationLogList.ScrollIntoView(this.OperationLogList.Items[^1]);
+            }
+        };
+
         // Progress arrives from the engines' working threads; the properties must change on the UI thread.
         viewModel.UiInvoke = action => Dispatcher.UIThread.InvokeAsync(action).GetTask();
 

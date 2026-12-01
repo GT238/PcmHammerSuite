@@ -39,6 +39,7 @@ public partial class ReadWriteViewModel : ObservableObject
         this.connection.Changed += this.OnConnectionChanged;
         this.projects.Changed += this.OnProjectsChanged;
         this.log.StatusChanged += this.OnLogStatusChanged;
+        this.log.EntryLogged += this.OnLogEntry;
 
         // Without a dialog to ask with, the only safe answer is no - and said so, rather than a silent guess.
         this.PromptYesNo = (title, message) =>
@@ -47,6 +48,10 @@ public partial class ReadWriteViewModel : ObservableObject
             this.log.AddUserMessage("Answered no: there is no dialog to ask with.");
             return Task.FromResult(false);
         };
+
+        // With no dialog to choose a new save path, a save that fails cannot be retried elsewhere: the read still
+        // succeeded, and the manager reports the save as cancelled.
+        this.PickSavePath = () => Task.FromResult<string?>(null);
 
         this.OnConnectionChanged();
         this.RefreshFiles();
@@ -124,6 +129,29 @@ public partial class ReadWriteViewModel : ObservableObject
     [ObservableProperty]
     public partial string LastReadFile { get; set; } = string.Empty;
 
+    // ── The operation log ─────────────────────────────────────────
+
+    /// <summary>How many lines the operation log keeps: a write can produce thousands, and only the recent ones matter.</summary>
+    public const int OperationLogLines = 500;
+
+    /// <summary>What the current operation is doing, as it does it - the engines' own messages, oldest at the top.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<OperationLogEntry> OperationLog { get; } = new();
+
+    private void OnLogEntry(AppLog.Entry entry)
+    {
+        _ = this.UiInvoke(() =>
+        {
+            this.OperationLog.Add(new OperationLogEntry(entry.When, entry.IsDebug, entry.Message));
+            while (this.OperationLog.Count > OperationLogLines)
+            {
+                this.OperationLog.RemoveAt(0);
+            }
+        });
+    }
+
+    /// <summary>Empty the operation log, so a new operation's view starts clean.</summary>
+    internal void BeginOperationLog() => this.OperationLog.Clear();
+
     // ── Ready states, for the buttons ─────────────────────────────
 
     [ObservableProperty]
@@ -165,6 +193,7 @@ public partial class ReadWriteViewModel : ObservableObject
         this.cancellation = cts;
         try
         {
+            this.BeginOperationLog();    // the log shows what this operation is doing, from the top
             string path = Path.Combine(project.ReadsFolder, "PCM_Read_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".bin");
 
             // A read cannot change what is in the PCM, so logging resumes by itself afterwards.
@@ -219,6 +248,7 @@ public partial class ReadWriteViewModel : ObservableObject
         this.cancellation = cts;
         try
         {
+            this.BeginOperationLog();
             // A comparison only reads, so logging resumes afterwards.
             using (IDisposable lease = await this.busLease.AcquireAsync("verify", mayChangePcm: false))
             {
@@ -279,6 +309,7 @@ public partial class ReadWriteViewModel : ObservableObject
         WriteChoice choice = this.SelectedWriteType;
         try
         {
+            this.BeginOperationLog();
             // A write may change what is in the PCM (the operating system included), so this lease tells the Log page to
             // rebuild rather than resume.
             using (IDisposable lease = await this.busLease.AcquireAsync("write", mayChangePcm: true))
