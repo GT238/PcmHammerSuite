@@ -62,25 +62,23 @@
                 <!-- ── Parameters ────────────────────────────────────────────── -->
                 <Expander IsExpanded="True" Header="Parameters" HorizontalAlignment="Stretch">
                     <StackPanel Spacing="10" Margin="0,8,0,0">
-                        <TextBlock Text="Click a parameter's name to tick or un-tick it; the chart plots the zoomed ones."
+                        <TextBlock Text="Click a parameter's name to tick or un-tick it; the chart traces every ticked parameter."
                                    Opacity="0.7" TextWrapping="Wrap"/>
                         <TextBox x:Name="Filter" Text="{Binding FilterText}" Width="380" HorizontalAlignment="Left"
                                  Watermark="Type to filter the parameters"/>
                         <ListBox x:Name="ParameterList" ItemsSource="{Binding VisibleRows}" Height="380">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:ParameterRow">
-                                    <Grid ColumnDefinitions="30,30,*,180,50" Margin="1">
+                                    <Grid ColumnDefinitions="30,*,180,50" Margin="1">
                                         <CheckBox Grid.Column="0" IsChecked="{Binding Enabled}"/>
-                                        <CheckBox Grid.Column="1" IsChecked="{Binding Zoom}"
-                                                  ToolTip.Tip="Chart this parameter"/>
-                                        <TextBlock Grid.Column="2" Text="{Binding Name}" VerticalAlignment="Center"
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center"
                                                    TextTrimming="CharacterEllipsis" Cursor="Hand"
                                                    ToolTip.Tip="Click to log this parameter"
                                                    Tapped="OnParameterNameTapped"/>
-                                        <ComboBox Grid.Column="3" ItemsSource="{Binding UnitOptions}"
+                                        <ComboBox Grid.Column="2" ItemsSource="{Binding UnitOptions}"
                                                   SelectedItem="{Binding SelectedUnit}" MinWidth="170"
                                                   VerticalAlignment="Center"/>
-                                        <TextBlock Grid.Column="4" Text="{Binding Value}" VerticalAlignment="Center"
+                                        <TextBlock Grid.Column="3" Text="{Binding Value}" VerticalAlignment="Center"
                                                    HorizontalAlignment="Right" Margin="8,0,0,0"/>
                                     </Grid>
                                 </DataTemplate>

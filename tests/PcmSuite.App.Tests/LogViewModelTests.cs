@@ -281,6 +281,8 @@ public class LogViewModelTests : IDisposable
         Assert.Equal(8, columns.Count);
         Assert.Equal(8, viewModel.ParameterRows.Count(row => row.Enabled));
         Assert.Equal(8, viewModel.LiveRows.Count);    // the Live values pane follows the ticked set
+        Assert.Equal(8, viewModel.ChartedSeries.Count);    // every ticked parameter is traced (the profiles' zoom flag is not a chart filter)
+        Assert.Contains(viewModel.ChartedSeries, one => one.Name == "Engine Speed");
         Assert.Contains(columns, column => column.Parameter.Id == "EngineSpeed");
         Assert.Contains(columns, column => column.Parameter.Id == "ShortTermFTLeftBank");
 

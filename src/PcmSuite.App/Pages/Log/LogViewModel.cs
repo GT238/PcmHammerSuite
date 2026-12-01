@@ -168,7 +168,7 @@ public partial class LogViewModel : ObservableObject
 
     // ── Chart ─────────────────────────────────────────────────────
 
-    /// <summary>The charted series: one per zoomed parameter, sliding over the last two minutes.</summary>
+    /// <summary>The charted series: one per logged parameter, sliding over the last two minutes.</summary>
     [ObservableProperty]
     public partial IReadOnlyList<ChartSeries> ChartedSeries { get; set; } = Array.Empty<ChartSeries>();
 
@@ -181,8 +181,7 @@ public partial class LogViewModel : ObservableObject
         int charted = 0;
         foreach (ParameterRow row in this.ParameterRows)
         {
-            row.Value = "--";
-            if (!row.Enabled || !row.Zoom)
+            if (!row.Enabled)
             {
                 continue;
             }
@@ -194,6 +193,15 @@ public partial class LogViewModel : ObservableObject
         }
 
         this.ChartedSeries = series;
+    }
+
+    /// <summary>Blank every reading: a new session (or a new parameter set) starts from no values rather than the last.</summary>
+    private void ClearValues()
+    {
+        foreach (ParameterRow row in this.ParameterRows)
+        {
+            row.Value = "--";
+        }
     }
 
     // ── Profiles ──────────────────────────────────────────────────
@@ -310,12 +318,9 @@ public partial class LogViewModel : ObservableObject
                 if (!this.suppressReconfigure)
                 {
                     this.RefreshLiveRows();
+                    this.RebuildChartSeries();
                 }
 
-                this.ReconfigureIfLogging();
-            }
-            else if (change.PropertyName == nameof(ParameterRow.Zoom))
-            {
                 this.ReconfigureIfLogging();
             }
         };
@@ -484,6 +489,7 @@ public partial class LogViewModel : ObservableObject
         }
 
         this.RefreshLiveRows();
+        this.ClearValues();
         this.RebuildChartSeries();
         this.ReconfigureIfLogging();
         this.RefreshReadyStates();
@@ -529,6 +535,7 @@ public partial class LogViewModel : ObservableObject
             return;
         }
 
+        this.ClearValues();
         this.RebuildChartSeries();
         this.unsupportedCount = 0;
 
