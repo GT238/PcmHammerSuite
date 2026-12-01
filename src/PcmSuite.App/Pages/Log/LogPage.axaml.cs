@@ -21,7 +21,17 @@ public partial class LogPage : UserControl
     public LogPage()
     {
         this.InitializeComponent();
+        this.Chart.TraceVisibilityChanged += this.OnTraceVisibilityChanged;
         this.DataContextChanged += (_, _) => this.WireHooks();
+    }
+
+    /// <summary>The chart's menu hid or showed a trace: remember it, so a rebuilt chart keeps the choice.</summary>
+    private void OnTraceVisibilityChanged(ChartSeries trace)
+    {
+        if (this.DataContext is LogViewModel viewModel)
+        {
+            viewModel.SetTraceVisible(trace.ParameterId, trace.Visible);
+        }
     }
 
     /// <summary>The view model this page shows.</summary>

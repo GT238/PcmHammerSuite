@@ -174,6 +174,10 @@ public partial class LogViewModel : ObservableObject
 
     private Dictionary<string, ChartSeries> seriesByParameterId = new Dictionary<string, ChartSeries>();
 
+    // Traces the person has hidden from the chart. Only the drawing is affected: a hidden trace stays ticked, is still
+    // logged (and so still in the recording), and keeps its readings.
+    private readonly HashSet<string> hiddenTraces = new HashSet<string>();
+
     private void RebuildChartSeries()
     {
         // The chart traces every ticked parameter. It deliberately ignores ParameterRow.Zoom: that flag is PCM Hammer's
@@ -188,13 +192,44 @@ public partial class LogViewModel : ObservableObject
                 continue;
             }
 
-            ChartSeries one = new ChartSeries(row.Name, ChartColours[charted % ChartColours.Length], windowSeconds: 120);
+            ChartSeries one = new ChartSeries(
+                row.Id,
+                row.Name,
+                ChartColours[charted % ChartColours.Length],
+                windowSeconds: 120);
+            one.Visible = !this.hiddenTraces.Contains(row.Id);
             series.Add(one);
             this.seriesByParameterId[row.Id] = one;
             charted++;
         }
 
         this.ChartedSeries = series;
+    }
+
+    /// <summary>
+    /// Show or hide one trace. This is the chart's own menu, so hiding a trace never stops it being logged or recorded -
+    /// the trace keeps its points and returns with its history when shown again.
+    /// </summary>
+    public void SetTraceVisible(string parameterId, bool visible)
+    {
+        if (visible)
+        {
+            this.hiddenTraces.Remove(parameterId);
+        }
+        else
+        {
+            this.hiddenTraces.Add(parameterId);
+        }
+
+        foreach (ChartSeries one in this.ChartedSeries)
+        {
+            if (one.ParameterId == parameterId)
+            {
+                one.Visible = visible;
+            }
+        }
+
+        this.ChartUpdated?.Invoke();
     }
 
     /// <summary>Blank every reading: a new session (or a new parameter set) starts from no values rather than the last.</summary>

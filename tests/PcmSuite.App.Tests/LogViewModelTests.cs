@@ -312,4 +312,35 @@ public class LogViewModelTests : IDisposable
         ChartSeries series = Assert.Single(viewModel.ChartedSeries);
         Assert.Equal(traced.Name, series.Name);
     }
+
+    [Fact]
+    public async Task HidingATrace_OnlyChangesTheDrawing_AndSurvivesARebuild()
+    {
+        (AppLog _, LogViewModel viewModel) = await LogViewModelTests.ConnectedAndPrepared();
+
+        ChartSeries first = viewModel.ChartedSeries[0];
+        string id = first.ParameterId;
+
+        // The chart's menu calls this when a trace is hidden.
+        viewModel.SetTraceVisible(id, false);
+        Assert.False(first.Visible);
+
+        // It is still ticked, still in the live values, and still in the columns sent to the logger: only the drawing changed.
+        Assert.True(viewModel.ParameterRows.Single(row => row.Id == id).Enabled);
+        Assert.Contains(viewModel.LiveRows, row => row.Id == id);
+        Assert.Contains(viewModel.BuildColumns(), column => column.Parameter.Id == id);
+
+        // Ticking another parameter rebuilds the chart; the hidden trace stays hidden rather than reappearing.
+        ParameterRow other = viewModel.ParameterRows.First(row => row.Id != id);
+        other.Enabled = !other.Enabled;
+
+        Assert.False(viewModel.ChartedSeries.Single(one => one.ParameterId == id).Visible);
+        Assert.All(
+            viewModel.ChartedSeries.Where(one => one.ParameterId != id),
+            one => Assert.True(one.Visible));
+
+        // And the menu can show it again.
+        viewModel.SetTraceVisible(id, true);
+        Assert.True(viewModel.ChartedSeries.Single(one => one.ParameterId == id).Visible);
+    }
 }

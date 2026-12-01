@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media;
 
 namespace PcmSuite.App.Pages.Log;
@@ -13,6 +14,8 @@ namespace PcmSuite.App.Pages.Log;
 /// current values. Each trace is scaled to its own range over the window, so a coolant temperature and an engine speed can
 /// share one chart without flattening each other. Deliberately hand-drawn (a custom control drawing into the render pass)
 /// rather than a charting package, so the app carries no new dependency; it is a scope trace, not an analysis tool.
+/// Clicking the chart lists the traces with a tick beside the shown ones, so one can be hidden from the drawing without
+/// stopping it being logged.
 /// </summary>
 public class StripChart : Control
 {
@@ -27,6 +30,9 @@ public class StripChart : Control
 
     /// <summary>The series to draw. Replaced wholesale when the logged parameters change.</summary>
     public IReadOnlyList<ChartSeries>? Series { get; set; }
+
+    /// <summary>A trace was shown or hidden from the chart's menu; the view model remembers it across rebuilds.</summary>
+    public event Action<ChartSeries>? TraceVisibilityChanged;
 
     public override void Render(DrawingContext context)
     {
@@ -53,14 +59,21 @@ public class StripChart : Control
             return;
         }
 
-        DateTime newest = series.SelectMany(one => one.Points).Select(point => point.When).DefaultIfEmpty(DateTime.MinValue).Max();
+        List<ChartSeries> drawn = series.Where(one => one.Visible).ToList();
+        if (drawn.Count == 0)
+        {
+            DrawHint(context, "Every trace is hidden. Click the chart to show them again.", plotLeft, plotTop, plotHeight);
+            return;
+        }
+
+        DateTime newest = drawn.SelectMany(one => one.Points).Select(point => point.When).DefaultIfEmpty(DateTime.MinValue).Max();
         if (newest == DateTime.MinValue)
         {
             DrawHint(context, "Waiting for the first reading...", plotLeft, plotTop, plotHeight);
             return;
         }
 
-        double windowSeconds = series.Max(one => one.WindowSeconds);
+        double windowSeconds = drawn.Max(one => one.WindowSeconds);
         DateTime windowStart = newest - TimeSpan.FromSeconds(windowSeconds);
         DateTime windowEnd = newest;
         if (windowEnd <= windowStart)
@@ -69,7 +82,7 @@ public class StripChart : Control
         }
 
         // Traces first, each one scaled to its own range over the visible window.
-        foreach (ChartSeries one in series)
+        foreach (ChartSeries one in drawn)
         {
             List<(DateTime When, double Value)> points = one.Points
                 .Where(point => point.When >= windowStart)
@@ -117,30 +130,108 @@ public class StripChart : Control
 
         // Legend: a colour swatch, the parameter's name and its current value.
         int fit = Math.Max(1, (int)(plotHeight / LegendLineHeight));
-        int shown = Math.Min(series.Count, fit);
+        int shown = Math.Min(drawn.Count, fit);
         double legendWidth = 0;
         for (int index = 0; index < shown; index++)
         {
-            legendWidth = Math.Max(legendWidth, MakeText(LegendText(series[index])).Width + 22);
+            legendWidth = Math.Max(legendWidth, MakeText(LegendText(drawn[index])).Width + 22);
         }
 
-        double legendHeight = shown * LegendLineHeight + (series.Count > shown ? LegendLineHeight : 0) + 8;
+        double legendHeight = shown * LegendLineHeight + (drawn.Count > shown ? LegendLineHeight : 0) + 8;
         context.FillRectangle(
             LegendBackgroundBrush,
             new Rect(plotLeft + 4, plotTop + 4, Math.Min(legendWidth + 8, plotWidth - 8), legendHeight));
 
         for (int index = 0; index < shown; index++)
         {
-            ChartSeries one = series[index];
+            ChartSeries one = drawn[index];
             double y = plotTop + 8 + index * LegendLineHeight;
             context.FillRectangle(MakeBrush(one.Colour), new Rect(plotLeft + 8, y + 4, 8, 8));
             context.DrawText(MakeText(LegendText(one)), new Point(plotLeft + 20, y));
         }
 
-        if (series.Count > shown)
+        if (drawn.Count > shown)
         {
             double y = plotTop + 8 + shown * LegendLineHeight;
-            context.DrawText(MakeText("+" + (series.Count - shown) + " more (tick fewer to see every name)"), new Point(plotLeft + 20, y));
+            context.DrawText(MakeText("+" + (drawn.Count - shown) + " more (tick fewer to see every name)"), new Point(plotLeft + 20, y));
+        }
+
+        int hidden = series.Count - drawn.Count;
+        if (hidden > 0)
+        {
+            string note = hidden == 1 ? "1 trace hidden" : hidden + " traces hidden";
+            context.DrawText(
+                MakeText(note + " - click the chart", HintBrush),
+                new Point(plotLeft + 8, plotTop + plotHeight + 2));
+        }
+    }
+
+    /// <summary>The menu of traces: a tick beside each shown one; clicking a name shows or hides it.</summary>
+    private void ShowTraceMenu()
+    {
+        IReadOnlyList<ChartSeries> series = this.Series ?? Array.Empty<ChartSeries>();
+        if (series.Count == 0)
+        {
+            return;
+        }
+
+        MenuFlyout menu = new();
+        foreach (ChartSeries one in series)
+        {
+            ChartSeries trace = one;
+            MenuItem item = new() { Header = trace.Name, StaysOpenOnClick = true };
+            SetTraceIcon(item, trace);
+            item.Click += (_, _) =>
+            {
+                trace.Visible = !trace.Visible;
+                SetTraceIcon(item, trace);
+                this.InvalidateVisual();
+                this.TraceVisibilityChanged?.Invoke(trace);
+            };
+            menu.Items.Add(item);
+        }
+
+        if (series.Any(one => !one.Visible))
+        {
+            menu.Items.Add(new Separator());
+            MenuItem showAll = new() { Header = "Show every trace" };
+            showAll.Click += (_, _) =>
+            {
+                foreach (ChartSeries trace in series)
+                {
+                    if (!trace.Visible)
+                    {
+                        trace.Visible = true;
+                        this.TraceVisibilityChanged?.Invoke(trace);
+                    }
+                }
+
+                this.InvalidateVisual();
+            };
+            menu.Items.Add(showAll);
+        }
+
+        menu.ShowAt(this, showAtPointer: true);
+    }
+
+    private static void SetTraceIcon(MenuItem item, ChartSeries trace)
+    {
+        item.Icon = new TextBlock
+        {
+            Text = trace.Visible ? "\u2713" : string.Empty,
+            Foreground = MakeBrush(trace.Colour),
+        };
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+
+        PointerPointProperties properties = e.GetCurrentPoint(this).Properties;
+        if (properties.IsLeftButtonPressed || properties.IsRightButtonPressed)
+        {
+            this.ShowTraceMenu();
+            e.Handled = true;
         }
     }
 

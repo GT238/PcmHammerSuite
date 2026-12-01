@@ -110,8 +110,11 @@
                 <TextBlock Text="{Binding Status}" Opacity="0.75" TextWrapping="Wrap"/>
 
                 <Border BorderThickness="1" BorderBrush="{DynamicResource ControlElevationBorderBrush}" CornerRadius="4">
-                    <local:StripChart x:Name="Chart" Height="220"/>
+                    <local:StripChart x:Name="Chart" Height="220" Cursor="Hand"
+                                      ToolTip.Tip="Click the chart to show or hide a trace (hiding does not stop logging it)"/>
                 </Border>
+                <TextBlock Text="Click the chart to show or hide a trace; a hidden trace is still logged and recorded."
+                           Opacity="0.6" TextWrapping="Wrap" Margin="0,-6,0,0"/>
 
                 <TextBlock Text="Live values" Opacity="0.85" Margin="0,4,0,0"/>
                 <ListBox x:Name="LiveValues" ItemsSource="{Binding LiveRows}" MaxHeight="300" MinHeight="44">

@@ -11,12 +11,16 @@ public sealed class ChartSeries
 {
     private readonly List<(DateTime When, double Value)> points = new List<(DateTime, double)>();
 
-    public ChartSeries(string name, string colour, double windowSeconds)
+    public ChartSeries(string parameterId, string name, string colour, double windowSeconds)
     {
+        this.ParameterId = parameterId;
         this.Name = name;
         this.Colour = colour;
         this.WindowSeconds = windowSeconds;
     }
+
+    /// <summary>The parameter this trace logs, so a hidden trace can be recognised again after a rebuild.</summary>
+    public string ParameterId { get; }
 
     public string Name { get; }
 
@@ -24,6 +28,9 @@ public sealed class ChartSeries
     public string Colour { get; }
 
     public double WindowSeconds { get; }
+
+    /// <summary>Whether this trace is drawn. Hiding it is display only: it is still logged and keeps its points.</summary>
+    public bool Visible { get; set; } = true;
 
     public IReadOnlyList<(DateTime When, double Value)> Points => this.points;
 
