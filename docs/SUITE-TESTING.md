@@ -8,7 +8,7 @@ Unlike the standalone Tuner download, **this build can talk to a PCM and can fla
 ## Running it
 
 1. Unzip anywhere and run `PcmSuite.exe`. Nothing needs installing.
-2. **Kernel files are not included.** Copy the `Kernel-*.bin` files from an official PCM Hammer release into the folder that holds `PcmSuite.exe`.
+2. **Kernel files are not included in this download** (PCM Hammer only allows them in its own official releases). Copy the `Kernel-*.bin` files from an official PCM Hammer release into the folder that holds `PcmSuite.exe`. A suite you build yourself on Windows builds them in (see the README).
    Without them the Flash tab cannot read or write, and the status bar at the bottom says so. The Tuner and Logger do not need them.
 3. Make a project in the Tuner tab (menu, then Projects...). Reads, edits and logs for one vehicle then live in one folder under `Documents\PcmSuite Projects`.
 

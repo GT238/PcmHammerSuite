@@ -1,0 +1,73 @@
+<Project>
+  <!--
+    PCM Hammer's kernels, built into PcmSuite. The Flash and Logger screens cannot read or write a PCM without them: the kernel is the
+    small program the flasher loads into the PCM. They are built here from PCM Hammer's own source (extern/PcmHammer/Kernels), so they
+    always match the PCM Hammer code the suite is built with, and embedded in PcmSuite.dll exactly as PCM Hammer's own apps embed them:
+    resource name = file name ("Kernel-P01.bin"), which PCM Hammer's kernel loader looks for. A loose Kernel-*.bin beside PcmSuite.exe
+    still wins over the embedded copy, so one kernel can be swapped without a rebuild.
+
+    - The 68k VPW kernels (P01, P04, P04 early, P05, P08, P10, P11, P12, E54, BlackBox, and the P04 loader) are assembled with the
+      m68k-elf toolchain (http://gnutoolchains.com/m68k-elf/), by default from C:\SysGCC\m68k-elf\bin\ (set M68kToolchain to use
+      another folder; the path must not contain spaces, PCM Hammer's Build.cmd cannot take one). They are rebuilt only when their
+      source changes. The build leaves them in extern/PcmHammer/Kernels/build, which PCM Hammer's git ignores.
+    - The CAN kernels (E38, E39, E92, P05c) and the E38/E39/E92 boot-loader libraries need other toolchains; PCM Hammer keeps them built
+      in its source tree, and those copies are used unless Kernels/build has a newer build of the same file.
+
+    LICENCE: PCM Hammer's kernels are not open source and "may not be redistributed except when contained in official releases" of PCM
+    Hammer. So this is for building the suite for your own use. Builds that are shared (CI, the GitHub release) pass
+    -p:PcmHammerKernels=false; such a suite cannot read or write a PCM until kernels are put beside PcmSuite.exe.
+
+    PcmHammerKernels: true (default on Windows) builds and embeds them, and the build FAILS if they cannot be built; false leaves them
+    out (default elsewhere: Build.cmd is a Windows script).
+  -->
+  <PropertyGroup>
+    <PcmHammerKernels Condition="'$(PcmHammerKernels)' == '' and '$(OS)' == 'Windows_NT'">true</PcmHammerKernels>
+    <PcmHammerKernels Condition="'$(PcmHammerKernels)' == ''">false</PcmHammerKernels>
+    <M68kToolchain Condition="'$(M68kToolchain)' == ''">C:\SysGCC\m68k-elf\bin\</M68kToolchain>
+    <M68kToolchain>$([MSBuild]::EnsureTrailingSlash('$(M68kToolchain)'))</M68kToolchain>
+    <_PcmHammerKernelSource>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)..', 'extern', 'PcmHammer', 'Kernels'))</_PcmHammerKernelSource>
+    <_PcmHammerKernelBuild>$(_PcmHammerKernelSource)build\</_PcmHammerKernelBuild>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(PcmHammerKernels)' == 'true'">
+    <!-- What the VPW kernels are made from (source only: the build leaves .o, .elf and .bin files beside the source), and what the two
+         BuildKernel.cmd scripts make. The kernel build is skipped while the outputs are newer than the source. -->
+    <_PcmHammerKernelInput Include="$(_PcmHammerKernelSource)Build.cmd;$(_PcmHammerKernelSource)makefile*" />
+    <_PcmHammerKernelInput Include="$(_PcmHammerKernelSource)68k-VPW-Asm\*.S;$(_PcmHammerKernelSource)68k-VPW-Asm\*.h;$(_PcmHammerKernelSource)68k-VPW-Asm\*.ld;$(_PcmHammerKernelSource)68k-VPW-Asm\*.cmd" />
+    <_PcmHammerKernelInput Include="$(_PcmHammerKernelSource)68k-VPW-Asm-P04\*.S;$(_PcmHammerKernelSource)68k-VPW-Asm-P04\*.h;$(_PcmHammerKernelSource)68k-VPW-Asm-P04\*.ld;$(_PcmHammerKernelSource)68k-VPW-Asm-P04\*.cmd" />
+    <_PcmHammerKernelOutput Include="P01;P04_Early;P05;P08;P10;P11;P12;E54;BlackBox;P04"
+                            Path="$(_PcmHammerKernelBuild)Kernel-%(Identity).bin" />
+    <_PcmHammerKernelOutput Include="Loader-P04" Path="$(_PcmHammerKernelBuild)Loader-P04.bin" />
+  </ItemGroup>
+
+  <Target Name="BuildPcmHammerKernels" Condition="'$(PcmHammerKernels)' == 'true'"
+          Inputs="@(_PcmHammerKernelInput)" Outputs="@(_PcmHammerKernelOutput->'%(Path)')">
+    <Error Condition="!Exists('$(M68kToolchain)m68k-elf-gcc.exe')"
+           Text="PcmSuite cannot read or write a PCM without PCM Hammer's kernels, and builds them from extern\PcmHammer\Kernels with the m68k-elf toolchain, which was not found in $(M68kToolchain). Install it from http://gnutoolchains.com/m68k-elf/ (to its default folder, C:\SysGCC\m68k-elf), or pass -p:M68kToolchain=&lt;its bin folder&gt;. To build without kernels (the suite then cannot read or write a PCM), pass -p:PcmHammerKernels=false." />
+    <Error Condition="$(M68kToolchain.Contains(' '))"
+           Text="The m68k-elf toolchain folder ($(M68kToolchain)) contains a space, which PCM Hammer's Build.cmd cannot take. Install the toolchain to a folder without spaces." />
+
+    <Message Importance="high" Text="Building PCM Hammer's VPW kernels with $(M68kToolchain)" />
+    <!-- ".\": cmd does not look in the current folder when NoDefaultCurrentDirectoryInExePath is set. -->
+    <Exec Command="call .\BuildKernel.cmd -c -g$(M68kToolchain.TrimEnd('\'))" WorkingDirectory="$(_PcmHammerKernelSource)68k-VPW-Asm" />
+    <Exec Command="call .\BuildKernel.cmd -c -g$(M68kToolchain.TrimEnd('\'))" WorkingDirectory="$(_PcmHammerKernelSource)68k-VPW-Asm-P04" />
+    <Error Condition="!Exists('%(_PcmHammerKernelOutput.Path)')" Text="PCM Hammer's kernel build did not produce %(_PcmHammerKernelOutput.Path)." />
+  </Target>
+
+  <Target Name="EmbedPcmHammerKernels" Condition="'$(PcmHammerKernels)' == 'true'" DependsOnTargets="BuildPcmHammerKernels"
+          BeforeTargets="PrepareForBuild">
+    <ItemGroup>
+      <_PcmHammerKernel Include="$(_PcmHammerKernelBuild)*.bin" />
+      <!-- The CAN kernels and boot-loader libraries kept built in PCM Hammer's source, unless Kernels/build has the same file. -->
+      <_PcmHammerPrebuilt Include="$(_PcmHammerKernelSource)68k-CAN-Asm-P05c\*.bin;$(_PcmHammerKernelSource)PPC-CAN-Asm-*\*.bin" />
+      <_PcmHammerPrebuilt Remove="@(_PcmHammerPrebuilt)" Condition="Exists('$(_PcmHammerKernelBuild)%(Filename)%(Extension)')" />
+      <_PcmHammerKernel Include="@(_PcmHammerPrebuilt)" />
+      <EmbeddedResource Include="@(_PcmHammerKernel)" LogicalName="%(Filename)%(Extension)" />
+    </ItemGroup>
+    <Message Importance="high" Text="Embedding PCM Hammer kernels: @(_PcmHammerKernel->'%(Filename)%(Extension)', ' ')" />
+  </Target>
+
+  <Target Name="ReportNoPcmHammerKernels" Condition="'$(PcmHammerKernels)' != 'true'" BeforeTargets="PrepareForBuild">
+    <Warning Text="Built without PCM Hammer's kernels (PcmHammerKernels=$(PcmHammerKernels)): this PcmSuite cannot read or write a PCM until Kernel-*.bin files are put beside PcmSuite.exe." />
+  </Target>
+</Project>

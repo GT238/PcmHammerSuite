@@ -106,12 +106,14 @@ public partial class MainWindow : Window
             this.Tabs.SelectedIndex = HelpTab;
         };
 
-        // The flasher loads its PCM kernels from files beside the exe. PCM Hammer only permits redistributing them
-        // inside its official releases, so PcmSuite does not bundle them: tell the user instead of failing later.
-        if (Directory.GetFiles(AppContext.BaseDirectory, "Kernel-*.bin").Length == 0)
+        // The flasher loads its PCM kernels from files beside the exe (or a Kernels folder there), else from the copies a local
+        // build embeds in PcmSuite.dll (build/PcmHammerKernels.targets). Shared builds leave them out, because PCM Hammer only
+        // permits redistributing them inside its official releases: tell the user instead of failing later.
+        if (!HasKernels())
         {
-            this.ShellStatus.Text = "Kernel files not found. Copy the Kernel-*.bin files from the official PCM Hammer release " +
-                                    "into this folder (" + AppContext.BaseDirectory + ") before reading or writing a PCM.";
+            this.ShellStatus.Text = "Kernel files not found, so this build cannot read or write a PCM. Build PcmSuite yourself on Windows " +
+                                    "with the m68k-elf toolchain installed (it then builds them in), or copy the Kernel-*.bin files from an " +
+                                    "official PCM Hammer release into this folder (" + AppContext.BaseDirectory + ").";
         }
 
         // "Send to Flash": the Flash screen picks its file through its own dialog and has no way to be
@@ -301,6 +303,18 @@ public partial class MainWindow : Window
 
     private string? flashFileHint;
     private string? loggerProfileHint;
+
+    /// <summary>
+    /// Can the flasher find any kernel: a Kernel-*.bin beside the exe or in its Kernels folder (where PCM Hammer's loader looks
+    /// first), or one embedded in PcmSuite.dll by a local build?
+    /// </summary>
+    private static bool HasKernels()
+    {
+        string kernels = Path.Combine(AppContext.BaseDirectory, "Kernels");
+        return Directory.GetFiles(AppContext.BaseDirectory, "Kernel-*.bin").Length > 0
+               || (Directory.Exists(kernels) && Directory.GetFiles(kernels, "Kernel-*.bin").Length > 0)
+               || typeof(MainWindow).Assembly.GetManifestResourceNames().Any(n => n.StartsWith("Kernel-", StringComparison.OrdinalIgnoreCase));
+    }
 
     private string ArrivalHint(int tab)
     {

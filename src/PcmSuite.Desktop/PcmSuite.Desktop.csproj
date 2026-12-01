@@ -68,4 +68,8 @@
 
   <!-- Version and git commits stamped into the build (shown on the About tab and in crash logs). -->
   <Import Project="..\..\build\BuildInfo.targets" />
+
+  <!-- PCM Hammer's kernels, built from its source and embedded, so the suite can read and write a PCM (see the file for the licence:
+       shared builds pass -p:PcmHammerKernels=false). -->
+  <Import Project="..\..\build\PcmHammerKernels.targets" />
 </Project>

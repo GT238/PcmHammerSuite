@@ -30,7 +30,9 @@ dotnet run --project src/PcmSuite.Desktop -c Release
 
 The standalone Tuner does not need the Android workload.
 
-**Kernel files are not included.** PCM Hammer only allows its PCM-side kernels inside its official releases. To read or write a PCM with the suite, copy the `Kernel-*.bin` files from an official PCM Hammer release into the folder that contains `PcmSuite.exe`. The Tuner works without them.
+**PCM Hammer's kernels.** Reading or writing a PCM needs PCM Hammer's PCM-side kernels. A build on Windows makes them from PCM Hammer's own source in `extern/PcmHammer/Kernels` and embeds them in the suite, so they always match the PCM Hammer code it is built with (see `build/PcmHammerKernels.targets`). That needs the m68k-elf toolchain from http://gnutoolchains.com/m68k-elf/, installed to its default folder `C:\SysGCC\m68k-elf` (or pass `-p:M68kToolchain=<its bin folder>`); without it the build stops and says so. `-p:PcmHammerKernels=false` builds without them.
+
+PCM Hammer only allows its kernels to be redistributed inside its official releases, so the suite's download on the Releases page and the CI builds do **not** include them. To read or write a PCM with the download, put the `Kernel-*.bin` files from an official PCM Hammer release in the folder that contains `PcmSuite.exe`. A loose kernel file there always takes precedence over a built-in one. The Tuner works without kernels.
 
 **BIN and XDF files are not included.** Bring your own.
 

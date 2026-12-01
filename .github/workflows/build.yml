@@ -27,7 +27,9 @@ jobs:
         run: dotnet restore PcmSuite.sln
 
       - name: Build
-        run: dotnet build PcmSuite.sln --configuration Release --no-restore
+        # Without PCM Hammer's kernels: the runner has no m68k toolchain, and kernels may only be redistributed in official PCM Hammer
+        # releases (see build/PcmHammerKernels.targets).
+        run: dotnet build PcmSuite.sln --configuration Release --no-restore -p:PcmHammerKernels=false
 
       # The Tuner's tests, from the PcmTuner submodule, built against this repository's PCM Hammer. Tests that need real BIN or XDF
       # files skip themselves when those (uncommitted) files are absent.
@@ -55,7 +57,7 @@ jobs:
         run: dotnet workload install android
 
       - name: Build the app
-        run: dotnet build src/PcmSuite.Desktop --configuration Release
+        run: dotnet build src/PcmSuite.Desktop --configuration Release -p:PcmHammerKernels=false
 
       - name: Test the Tuner
         run: dotnet test extern/PcmTuner/tests/PcmSuite.Tests --configuration Release --verbosity normal

@@ -31,7 +31,9 @@ jobs:
       # Self-contained, so nothing needs installing. The runtime is chosen inside the project (SelfContainedWin), not with -r, because
       # -r would also reach PCM Hammer's Android-targeting projects and fail. Debug symbols are left out to keep the download small.
       - name: Publish the suite
-        run: dotnet publish src/PcmSuite.Desktop --configuration Release -p:SelfContainedWin=true -p:DebugType=none -p:DebugSymbols=false -o publish/PcmSuite
+        # -p:PcmHammerKernels=false: a public download must not carry PCM Hammer's kernels, which may only be redistributed in official
+        # PCM Hammer releases (see build/PcmHammerKernels.targets).
+        run: dotnet publish src/PcmSuite.Desktop --configuration Release -p:SelfContainedWin=true -p:PcmHammerKernels=false -p:DebugType=none -p:DebugSymbols=false -o publish/PcmSuite
 
       - name: Add the licence and the guide
         shell: pwsh
