@@ -116,10 +116,10 @@
                 </Border>
 
                 <TextBlock Text="Live values" Opacity="0.85" Margin="0,4,0,0"/>
-                <ListBox x:Name="LiveValues" ItemsSource="{Binding ParameterRows}" MaxHeight="300" MinHeight="44">
+                <ListBox x:Name="LiveValues" ItemsSource="{Binding LiveRows}" MaxHeight="300" MinHeight="44">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:ParameterRow">
-                            <Grid ColumnDefinitions="*,120" Margin="1" IsVisible="{Binding Enabled}">
+                            <Grid ColumnDefinitions="*,120" Margin="1">
                                 <TextBlock Grid.Column="0" Text="{Binding Name}" VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis"/>
                                 <TextBlock Grid.Column="1" Text="{Binding Value}" HorizontalAlignment="Right"

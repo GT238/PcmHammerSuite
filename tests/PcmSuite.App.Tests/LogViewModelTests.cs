@@ -263,4 +263,30 @@ public class LogViewModelTests : IDisposable
 
         Assert.NotEmpty(viewModel.BuildColumns());
     }
+
+    [Fact]
+    public async Task ApplyingAProfile_ReplacesWhatTheDefaultHadTicked()
+    {
+        (AppLog _, LogViewModel viewModel) = await LogViewModelTests.ConnectedAndPrepared();
+
+        // Prepare ticks the default Overview profile: more than eight parameters.
+        Assert.True(viewModel.BuildColumns().Count > 8, "the default profile did not tick anything");
+
+        LogProfileInfo fuelTrims = viewModel.Profiles.Single(profile => profile.Name == "Fuel Trims");
+        viewModel.SelectedProfile = fuelTrims;
+        viewModel.ApplyProfileCommand.Execute(null);
+
+        // A profile is a set: exactly its eight parameters are left ticked, not the default's plus its own.
+        List<LogColumn> columns = viewModel.BuildColumns();
+        Assert.Equal(8, columns.Count);
+        Assert.Equal(8, viewModel.ParameterRows.Count(row => row.Enabled));
+        Assert.Equal(8, viewModel.LiveRows.Count);    // the Live values pane follows the ticked set
+        Assert.Contains(columns, column => column.Parameter.Id == "EngineSpeed");
+        Assert.Contains(columns, column => column.Parameter.Id == "ShortTermFTLeftBank");
+
+        // Ticking one more, by hand, puts it in the pane too.
+        ParameterRow extra = viewModel.ParameterRows.First(row => !row.Enabled);
+        extra.Enabled = true;
+        Assert.Contains(extra, viewModel.LiveRows);
+    }
 }

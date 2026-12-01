@@ -26,6 +26,8 @@ public partial class LogViewModel : ObservableObject
     private ParameterDatabase? database;
     private DiagnosticCodeDefinitions? codeDefinitions;
     private bool stoppingLocally;
+    private bool suppressReconfigure;                 // true while a profile is being applied in bulk
+    private int unsupportedCount;                     // parameters this PCM refused in the open session
     private bool controllerFailed;
     private LoggingController? registeredController;    // what the bus lease currently knows about
 
@@ -107,6 +109,9 @@ public partial class LogViewModel : ObservableObject
     /// <summary>The rows the list shows: ParameterRows filtered by the search box.</summary>
     public System.Collections.ObjectModel.ObservableCollection<ParameterRow> VisibleRows { get; } = new();
 
+    /// <summary>The ticked rows, in list order: what the Live values pane shows.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<ParameterRow> LiveRows { get; } = new();
+
     [ObservableProperty]
     public partial string FilterText { get; set; } = string.Empty;
 
@@ -123,6 +128,19 @@ public partial class LogViewModel : ObservableObject
                 row.Id.Contains(this.FilterText, StringComparison.OrdinalIgnoreCase))
             {
                 this.VisibleRows.Add(row);
+            }
+        }
+    }
+
+    /// <summary>Rebuild the Live values pane from the ticked rows.</summary>
+    private void RefreshLiveRows()
+    {
+        this.LiveRows.Clear();
+        foreach (ParameterRow row in this.ParameterRows)
+        {
+            if (row.Enabled)
+            {
+                this.LiveRows.Add(row);
             }
         }
     }
@@ -271,7 +289,7 @@ public partial class LogViewModel : ObservableObject
         this.ParameterRows.Clear();
         foreach (Parameter parameter in supported)
         {
-            this.ParameterRows.Add(new ParameterRow(parameter));
+            this.ParameterRows.Add(this.CreateRow(parameter));
         }
 
         this.ApplyFilter();
@@ -279,6 +297,30 @@ public partial class LogViewModel : ObservableObject
         this.IsPrepared = true;
         this.Status = "Found " + supported.Count + " parameters for operating system " + this.osid +
                       ". Tick some (or take a profile) and press Start.";
+    }
+
+    /// <summary>A parameter row, wired so ticking it (or its chart box) while logging updates the running session.</summary>
+    private ParameterRow CreateRow(Parameter parameter)
+    {
+        ParameterRow row = new ParameterRow(parameter);
+        row.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(ParameterRow.Enabled))
+            {
+                if (!this.suppressReconfigure)
+                {
+                    this.RefreshLiveRows();
+                }
+
+                this.ReconfigureIfLogging();
+            }
+            else if (change.PropertyName == nameof(ParameterRow.Zoom))
+            {
+                this.ReconfigureIfLogging();
+            }
+        };
+
+        return row;
     }
 
     /// <summary>Ask the PCM for its operating system, re-initializing the shared interface once if it will not answer.</summary>
@@ -340,7 +382,9 @@ public partial class LogViewModel : ObservableObject
             LogProfile profile = reader.Read(this.SelectedProfile.Path);
             this.ApplyProfileToRows(profile);
             this.Status = "Profile '" + this.SelectedProfile.Name + "' applied: " +
-                          this.BuildColumns().Count + " parameters ticked. Press Start.";
+                          (this.IsLogging
+                              ? "the logging session is moving to " + this.BuildColumns().Count + " parameters."
+                              : this.BuildColumns().Count + " parameters ticked. Press Start.");
         }
         catch (Exception exception)
         {
@@ -407,23 +451,65 @@ public partial class LogViewModel : ObservableObject
 
     private void ApplyProfileToRows(LogProfile profile)
     {
-        foreach (LogColumn column in profile.Columns)
+        // A profile is a set, not an addition: take off whatever was ticked before (the default Overview was ticked at
+        // prepare), or the profile's parameters land on top of it and Start logs more than the profile has.
+        this.suppressReconfigure = true;
+        try
         {
-            ParameterRow? row = this.ParameterRows.FirstOrDefault(r => r.Id == column.Parameter.Id);
-            if (row == null)
+            foreach (ParameterRow row in this.ParameterRows)
             {
-                continue;
+                row.Enabled = false;
+                row.Zoom = false;
             }
 
-            row.Enabled = true;
-            row.Zoom = column.Zoom;
-            if (row.UnitOptions.Contains(column.Conversion.Units))
+            foreach (LogColumn column in profile.Columns)
             {
-                row.SelectedUnit = column.Conversion.Units;
+                ParameterRow? row = this.ParameterRows.FirstOrDefault(r => r.Id == column.Parameter.Id);
+                if (row == null)
+                {
+                    continue;
+                }
+
+                row.Enabled = true;
+                row.Zoom = column.Zoom;
+                if (row.UnitOptions.Contains(column.Conversion.Units))
+                {
+                    row.SelectedUnit = column.Conversion.Units;
+                }
             }
         }
+        finally
+        {
+            this.suppressReconfigure = false;
+        }
 
+        this.RefreshLiveRows();
+        this.RebuildChartSeries();
+        this.ReconfigureIfLogging();
         this.RefreshReadyStates();
+    }
+
+    /// <summary>
+    /// When logging, push the current selection to the running loop so it reopens the session with the new columns
+    /// (as PCM Hammer's own logger does) instead of needing a Stop and Start.
+    /// </summary>
+    private void ReconfigureIfLogging()
+    {
+        if (this.suppressReconfigure || !this.IsLogging || this.controller == null || !this.controller.IsRunning)
+        {
+            return;
+        }
+
+        List<LogColumn> columns = this.BuildColumns();
+        if (columns.Count == 0)
+        {
+            // Nothing ticked: leave the running session alone rather than reopen it with no columns.
+            return;
+        }
+
+        this.controller.Reconfigure(columns);
+        this.RegisterWithBusLease(this.controller, columns);
+        this.Status = "Updating logged parameters (" + columns.Count + ")...";
     }
 
     // ── Start, stop, record ───────────────────────────────────────
@@ -444,11 +530,27 @@ public partial class LogViewModel : ObservableObject
         }
 
         this.RebuildChartSeries();
+        this.unsupportedCount = 0;
 
         LoggingController controller = new LoggingController(this.connection.Vehicle, this.osid, this.log);
         controller.RowAvailable += this.OnRowAvailable;
         controller.Stopped += this.OnControllerStopped;
         controller.Failed += this.OnControllerFailed;
+        controller.UnsupportedParametersReported += parameters => _ = this.UiInvoke(() =>
+        {
+            this.unsupportedCount = parameters.Count;
+        });
+        controller.Reconfigured += count => _ = this.UiInvoke(() =>
+        {
+            // The session has reopened with the new set: say how many are actually being logged.
+            this.Status = "Logging " + count + " parameters." + this.UnsupportedNote();
+            this.unsupportedCount = 0;
+        });
+        controller.Started += () => _ = this.UiInvoke(() =>
+        {
+            this.Status = "Logging " + this.BuildColumns().Count + " parameters." + this.UnsupportedNote();
+            this.unsupportedCount = 0;
+        });
         controller.RecordingStarted += path => _ = this.UiInvoke(() =>
         {
             this.IsRecording = true;
@@ -467,6 +569,12 @@ public partial class LogViewModel : ObservableObject
         this.IsPaused = false;
         this.Status = "Logging " + columns.Count + " parameters...";
     }
+
+    /// <summary>Says which parameters the PCM refused, for the status line after a session opens.</summary>
+    private string UnsupportedNote() => this.unsupportedCount == 0
+        ? string.Empty
+        : " " + this.unsupportedCount + " not supported by this PCM " +
+          (this.unsupportedCount == 1 ? "was" : "were") + " left out.";
 
     [RelayCommand]
     private async Task StopAsync()
@@ -646,7 +754,7 @@ public partial class LogViewModel : ObservableObject
                 this.ParameterRows.Clear();
                 foreach (Parameter parameter in supported)
                 {
-                    this.ParameterRows.Add(new ParameterRow(parameter));
+                    this.ParameterRows.Add(this.CreateRow(parameter));
                 }
 
                 this.ApplyFilter();
