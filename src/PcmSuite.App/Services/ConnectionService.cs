@@ -28,6 +28,19 @@ public sealed class ConnectionService
     /// <summary>The open interface, or null.</summary>
     public Device? Device { get; private set; }
 
+    /// <summary>
+    /// The operating system the connected PCM reported, when it has been asked. Set by whichever page reads the vehicle's
+    /// details (or the Log page's own identify), and cleared when the interface closes - the next connection is a
+    /// different PCM until it says otherwise.
+    /// </summary>
+    public uint? OperatingSystemId { get; private set; }
+
+    /// <summary>Remember the operating system a query returned, so no other page has to ask again.</summary>
+    public void NoteOperatingSystemId(uint osid)
+    {
+        this.OperatingSystemId = osid;
+    }
+
     /// <summary>The vehicle on that interface: what pages query, read, write and log through. Null until connected.</summary>
     public Vehicle? Vehicle { get; private set; }
 
@@ -250,6 +263,7 @@ public sealed class ConnectionService
         this.Device = null;
         this.Vehicle = null;
         this.Selection = DeviceSelection.None;
+        this.OperatingSystemId = null;
         this.Changed?.Invoke();
     }
 

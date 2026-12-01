@@ -60,15 +60,69 @@ public class LogViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Prepare_IdentifiesTheMockPcm_AndListsItsParameters()
+    public async Task Prepare_UsesTheOperatingSystemTheAppAlreadyKnows_WithoutAskingAgain()
     {
-        (AppLog log, LogViewModel viewModel) = await LogViewModelTests.ConnectedAndPrepared();
+        (AppLog log, ConnectionService connection, BusLease lease, ProjectService projects) = MakeServices();
+        Assert.True(await connection.ConnectAsync(MockSelection()));
 
-        Assert.Contains("12593358", viewModel.OsidText);    // what the mock PCM answers
+        // The Vehicle page's connect read a P01: the app knows the operating system (a value that is NOT what the mock
+        // answers when asked, so using it proves no second query happened).
+        connection.NoteOperatingSystemId(12212156);
+
+        LogViewModel viewModel = new LogViewModel(log, connection, lease, projects);
+        await viewModel.PrepareCommand.ExecuteAsync(null);
+
+        Assert.True(viewModel.IsPrepared, viewModel.Status);
+        Assert.Contains("12212156", viewModel.OsidText);
         Assert.NotEmpty(viewModel.ParameterRows);
-        Assert.NotEmpty(viewModel.Profiles);                // the shared folder was seeded from the bundled profiles
-        Assert.True(viewModel.PrepareReady == false);       // already prepared
-        Assert.Contains("parameters", viewModel.Status);
+    }
+
+    [Fact]
+    public async Task Connecting_TriggersThePrepare_ByItself()
+    {
+        (AppLog log, ConnectionService connection, BusLease lease, ProjectService projects) = MakeServices();
+        LogViewModel viewModel = new LogViewModel(log, connection, lease, projects);
+        Assert.False(viewModel.IsPrepared);
+
+        projects.Open(projects.Create(new ProjectInfo { Name = "Commodore VT" }));
+        Assert.True(await connection.ConnectAsync(MockSelection()));
+
+        // Connecting (on the Vehicle page) kicked the Log page's prepare off by itself. It runs in the background;
+        // wait for it, then note the identity the Vehicle page would have filled in meanwhile.
+        await Task.Delay(300);
+        connection.NoteOperatingSystemId(12593358);
+        if (!viewModel.IsPrepared)
+        {
+            await Task.Delay(500);
+            Assert.True(viewModel.IsPrepared, viewModel.Status);
+        }
+    }
+
+    [Fact]
+    public async Task Prepare_WithNothingKnown_AsksThePcm_AndListsItsParameters()
+    {
+        (AppLog log, ConnectionService connection, BusLease lease, ProjectService projects) = MakeServices();
+        Assert.True(await connection.ConnectAsync(MockSelection()));
+        LogViewModel viewModel = new LogViewModel(log, connection, lease, projects);
+
+        try
+        {
+            await viewModel.PrepareCommand.ExecuteAsync(null);
+
+            Assert.True(viewModel.IsPrepared, "status: " + viewModel.Status);
+            Assert.Contains("12593358", viewModel.OsidText);    // what the mock PCM answers
+            Assert.NotEmpty(viewModel.ParameterRows);
+            Assert.NotEmpty(viewModel.Profiles);                // the shared folder was seeded from the bundled profiles
+            Assert.False(viewModel.PrepareReady);               // already prepared
+            Assert.Contains("parameters", viewModel.Status);
+        }
+        finally
+        {
+            Directory.CreateDirectory(this.scratch);
+            File.WriteAllText(
+                Path.Combine(this.scratch, "prepare-debug.txt"),
+                "status: " + viewModel.Status + "\n\nlog:\n" + string.Join("\n", log.Entries.Select(e => (e.IsDebug ? "[dbg] " : "") + e.Message)));
+        }
     }
 
     [Fact]

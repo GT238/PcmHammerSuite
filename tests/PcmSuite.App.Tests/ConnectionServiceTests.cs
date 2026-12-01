@@ -40,6 +40,21 @@ public class ConnectionServiceTests
     }
 
     [Fact]
+    public async Task TheOperatingSystem_NotedOnce_SurvivesUntilTheInterfaceCloses()
+    {
+        AppLog log = new AppLog();
+        ConnectionService connection = new ConnectionService(log);
+        Assert.True(await connection.ConnectAsync(MockSelection()));
+        Assert.Null(connection.OperatingSystemId);    // a connection is not a PCM yet
+
+        connection.NoteOperatingSystemId(12212156);
+        Assert.Equal((uint?)12212156, connection.OperatingSystemId);
+
+        connection.Disconnect();
+        Assert.Null(connection.OperatingSystemId);    // the next connection is a different PCM until it says otherwise
+    }
+
+    [Fact]
     public async Task Connect_WithNothingUsable_FailsAndLeavesTheConnectionClosed()
     {
         AppLog log = new AppLog();

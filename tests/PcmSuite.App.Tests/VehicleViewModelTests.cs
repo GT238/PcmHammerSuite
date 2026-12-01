@@ -58,10 +58,14 @@ public class VehicleViewModelTests : IDisposable
         return viewModel;
     }
 
+    private ConnectionService? connectedConnection;
+
     private async Task<VehicleViewModel> ConnectedViewModel()
     {
         AppLog log = new AppLog();
-        VehicleViewModel viewModel = this.MakeViewModel(log, new ConnectionService(log), QuickLease(log));
+        ConnectionService connection = new ConnectionService(log);
+        VehicleViewModel viewModel = this.MakeViewModel(log, connection, QuickLease(log));
+        this.connectedConnection = connection;
         await viewModel.ChooseInterfaceCommand.ExecuteAsync(null);
         Assert.True(viewModel.IsConnected, viewModel.Status);
         return viewModel;
@@ -74,6 +78,7 @@ public class VehicleViewModelTests : IDisposable
 
         Assert.Equal("Mock device", viewModel.ConnectionText);
         Assert.Equal("12593358", viewModel.Osid);                        // what the mock PCM answers
+        Assert.Equal((uint?)12593358, this.connectedConnection!.OperatingSystemId);    // the whole app now knows the PCM
         Assert.NotEqual(NotReadYet, viewModel.PcmType);
         Assert.Equal("12345ABCDEF123456", viewModel.Vin);                // three blocks of VIN
         Assert.Equal("12345", viewModel.CalibrationId);

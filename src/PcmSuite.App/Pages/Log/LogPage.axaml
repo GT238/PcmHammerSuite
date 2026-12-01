@@ -24,8 +24,8 @@
                     <StackPanel Spacing="10" Margin="0,8,0,0">
                         <TextBlock Text="{Binding OsidText}" Opacity="0.85"/>
                         <TextBlock Text="{Binding Status}" Opacity="0.75" TextWrapping="Wrap"/>
-                        <Button x:Name="Prepare" Content="Identify the PCM" Command="{Binding PrepareCommand}"
-                                IsEnabled="{Binding PrepareReady}"/>
+                        <Button x:Name="Prepare" Content="Identify the PCM again" Command="{Binding PrepareCommand}"
+                                IsEnabled="{Binding PrepareReady}" ToolTip.Tip="Use this if the PCM changed underneath the app"/>
                     </StackPanel>
                 </Expander>
 

@@ -81,7 +81,7 @@ public partial class LogViewModel : ObservableObject
     public partial bool PrepareReady { get; set; }
 
     [ObservableProperty]
-    public partial string Status { get; set; } = "Connect on the Vehicle page, then identify the PCM here.";
+    public partial string Status { get; set; } = "Connect on the Vehicle page: this page prepares itself when the interface connects.";
 
     [ObservableProperty]
     public partial string OsidText { get; set; } = string.Empty;
@@ -192,6 +192,11 @@ public partial class LogViewModel : ObservableObject
 
     // ── Identify the PCM and load its parameters ──────────────────
 
+    /// <summary>
+    /// Identify the PCM and list its parameters. Runs by itself when the interface connects (the Vehicle page's connect
+    /// has usually already asked the PCM for its operating system, so this is then just the parameter list, with no bus
+    /// exchange); the button stays as an identify-again for when the PCM changed underneath the app.
+    /// </summary>
     [RelayCommand]
     private async Task PrepareAsync()
     {
@@ -203,8 +208,17 @@ public partial class LogViewModel : ObservableObject
         this.Busy = true;
         try
         {
-            // Identify the PCM: ask over VPW, and if the shared interface has been left in a strange state, reset it
-            // and ask again (what PCM Hammer's own logger does with a host-supplied interface).
+            // The Vehicle page's connect normally asked the PCM for its operating system already: use that answer, and
+            // load the parameter list without touching the bus at all.
+            if (this.connection.OperatingSystemId is { } known)
+            {
+                await this.PrepareFromAsync(known);
+                return;
+            }
+
+            // Not known (a connection made without a details read): identify the PCM over VPW, and if the shared
+            // interface has been left in a strange state, reset it and ask again (what PCM Hammer's own logger does
+            // with a host-supplied interface).
             using (IDisposable lease = await this.busLease.AcquireAsync("identify the PCM", mayChangePcm: false))
             {
                 uint? osid = await this.IdentifyPcmAsync();
@@ -214,24 +228,7 @@ public partial class LogViewModel : ObservableObject
                     return;
                 }
 
-                this.osid = osid.Value;
-                this.OsidText = "Operating system " + this.osid;
-
-                this.database ??= new ParameterDatabase(AppContext.BaseDirectory);
-                this.database.LoadDatabase();
-
-                List<Parameter> supported = this.database.ListParametersBySupportedOs(this.osid).OrderBy(p => p.Name).ToList();
-                this.ParameterRows.Clear();
-                foreach (Parameter parameter in supported)
-                {
-                    this.ParameterRows.Add(new ParameterRow(parameter));
-                }
-
-                this.ApplyFilter();
-                this.LoadDefaultProfile();
-                this.IsPrepared = true;
-                this.Status = "Found " + supported.Count + " parameters for operating system " + this.osid +
-                              ". Tick some (or take a profile) and press Start.";
+                await this.PrepareFromAsync(osid.Value);
             }
         }
         catch (Exception exception)
@@ -243,6 +240,37 @@ public partial class LogViewModel : ObservableObject
         {
             this.Busy = false;
         }
+    }
+
+    /// <summary>Build the parameter list for a known operating system. The bus protocol still moves to VPW: that is an
+    /// interface setting, not an exchange with the PCM, so no lease is needed.</summary>
+    private async Task PrepareFromAsync(uint osid)
+    {
+        await this.connection.SetProtocol(BusProtocol.VPW);
+
+        this.osid = osid;
+        this.OsidText = "Operating system " + this.osid;
+
+        // The parameter database is loaded once per page instance: LoadDatabase re-adds every parameter, and a second
+        // prepare ("Identify the PCM again") must not duplicate the list.
+        if (this.database == null)
+        {
+            this.database = new ParameterDatabase(AppContext.BaseDirectory);
+            this.database.LoadDatabase();
+        }
+
+        List<Parameter> supported = this.database.ListParametersBySupportedOs(this.osid).OrderBy(p => p.Name).ToList();
+        this.ParameterRows.Clear();
+        foreach (Parameter parameter in supported)
+        {
+            this.ParameterRows.Add(new ParameterRow(parameter));
+        }
+
+        this.ApplyFilter();
+        this.LoadDefaultProfile();
+        this.IsPrepared = true;
+        this.Status = "Found " + supported.Count + " parameters for operating system " + this.osid +
+                      ". Tick some (or take a profile) and press Start.";
     }
 
     /// <summary>Ask the PCM for its operating system, re-initializing the shared interface once if it will not answer.</summary>
@@ -765,8 +793,17 @@ public partial class LogViewModel : ObservableObject
             this.IsPrepared = false;
             this.controller = null;
             this.ForgetBusLeaseRegistration();
+            this.RefreshReadyStates();
+            return;
         }
 
         this.RefreshReadyStates();
+
+        // A fresh connection: have the parameter list ready before the person reaches this page. The Vehicle page's
+        // connect usually asked the PCM for its operating system already, so this is quick.
+        if (!this.IsPrepared)
+        {
+            _ = this.PrepareCommand.ExecuteAsync(null);
+        }
     }
 }

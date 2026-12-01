@@ -395,6 +395,7 @@ public partial class VehicleViewModel : ObservableObject
         {
             osid = os.Value;
             this.Osid = osid.ToString();
+            this.connection.NoteOperatingSystemId(osid);    // the whole app now knows what is connected
         }
         else
         {
