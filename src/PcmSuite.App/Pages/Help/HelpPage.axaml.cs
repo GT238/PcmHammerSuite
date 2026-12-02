@@ -17,7 +17,33 @@ public partial class HelpPage : UserControl
     public HelpPage()
     {
         this.InitializeComponent();
-        this.DataContextChanged += (_, _) => this.ShowTopic();
+        this.DataContextChanged += (_, _) =>
+        {
+            if (this.watched != null)
+            {
+                this.watched.PropertyChanged -= this.OnViewModelChanged;
+            }
+
+            this.watched = this.ViewModel;
+            if (this.watched != null)
+            {
+                this.watched.PropertyChanged += this.OnViewModelChanged;
+            }
+
+            this.ShowTopic();
+        };
+    }
+
+    private HelpViewModel? watched;
+
+    /// <summary>A different topic was picked (from the list or from a search result): load it. Without this the web view
+    /// was only ever filled when the page first got its data, so choosing a manual afterwards showed an empty pane.</summary>
+    private void OnViewModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(HelpViewModel.PageHtml) or nameof(HelpViewModel.SelectedTopic))
+        {
+            this.ShowTopic();
+        }
     }
 
     private HelpViewModel? ViewModel => this.DataContext as HelpViewModel;
@@ -45,7 +71,9 @@ public partial class HelpPage : UserControl
                 string folder = Path.Combine(Path.GetTempPath(), "PcmSuite-pages");
                 Directory.CreateDirectory(folder);
                 string path = Path.Combine(folder, viewModel.SelectedTopic + ".html");
-                File.WriteAllText(path, viewModel.PageHtml);
+                // The web view draws no page colour of its own, so the manual's dark text landed on the app's dark window:
+                // give the page a white background (the copy opened in the browser already has one).
+                File.WriteAllText(path, "<style>html{background:#ffffff;color:#1a1a1a}</style>" + viewModel.PageHtml);
                 this.web.Source = new Uri(path);
             }
             catch (Exception)
@@ -54,10 +82,9 @@ public partial class HelpPage : UserControl
                 this.FindControl<ContentControl>("WebViewHost")!.IsVisible = false;
             }
         }
-        else
-        {
-            this.FindControl<ContentControl>("WebViewHost")!.IsVisible = false;
-        }
+
+        // The host's visibility follows PageHtml in the XAML: setting it here would replace that binding, and the pane
+        // would stay hidden after the first app page was shown.
     }
 
     private async void OnOpenInBrowser(object? sender, RoutedEventArgs e)

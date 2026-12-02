@@ -3,7 +3,7 @@
              xmlns:vm="using:PcmSuite.App.Pages.Help"
              x:Class="PcmSuite.App.Pages.Help.HelpPage"
              x:DataType="vm:HelpViewModel">
-    <Grid RowDefinitions="Auto,*" ColumnDefinitions="240,380,*" Margin="24">
+    <Grid RowDefinitions="*" ColumnDefinitions="200,250,*" Margin="24">
 
         <StackPanel Grid.Column="0" Spacing="10">
             <TextBlock Text="Help" FontSize="26" FontWeight="SemiBold"/>
@@ -19,7 +19,7 @@
         </StackPanel>
 
         <!-- The topic: the manuals as HTML in the built-in web view (with a browser fallback), the app's own pages as text. -->
-        <Grid Grid.Column="2" RowDefinitions="Auto,*" Margin="12,0,0,0">
+        <Grid Grid.Column="2" RowDefinitions="Auto,*" Margin="12,0,0,0" VerticalAlignment="Stretch">
             <DockPanel LastChildFill="True">
                 <Button x:Name="OpenBrowser" Content="Open in your browser" DockPanel.Dock="Right"
                         Click="OnOpenInBrowser" IsVisible="{Binding PageHtml, Converter={x:Static ObjectConverters.IsNotNull}}"/>
