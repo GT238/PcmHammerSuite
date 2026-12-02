@@ -1,0 +1,107 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:PcmSuite.Tune"
+        x:Class="PcmSuite.App.Pages.Tune.VeWizardWindow"
+        x:DataType="vm:VeWizardViewModel"
+        Title="VE wizard" Width="980" Height="720">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto" Margin="16">
+
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <ComboBox x:Name="LogFileList" MinWidth="300"/>
+            <Button x:Name="Load" Content="Load log" Click="OnLoad"/>
+            <TextBlock x:Name="LogName" VerticalAlignment="Center" Opacity="0.8"/>
+        </StackPanel>
+
+        <TextBlock x:Name="Status" Grid.Row="1" Margin="0,10,0,0" Opacity="0.8" TextWrapping="Wrap"/>
+
+        <!-- The columns and the rules. Everything the wizard guessed is pre-selected; check before calculating. -->
+        <WrapPanel Grid.Row="2" ItemSpacing="8" LineSpacing="8" Margin="0,10,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="Measured by" VerticalAlignment="Center" Opacity="0.8"/>
+                <ComboBox x:Name="ModeBox" MinWidth="150" SelectionChanged="OnAnythingChanged"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="RPM column" VerticalAlignment="Center" Opacity="0.8"/>
+                <ComboBox x:Name="RpmBox" MinWidth="170"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="Load column" VerticalAlignment="Center" Opacity="0.8"/>
+                <ComboBox x:Name="LoadBox" MinWidth="170"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="Measurement" VerticalAlignment="Center" Opacity="0.8"/>
+                <ComboBox x:Name="ValueBox" MinWidth="170"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="Trim column" VerticalAlignment="Center" Opacity="0.8"/>
+                <ComboBox x:Name="TrimBox" MinWidth="150"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsAfrMode}">
+                <TextBlock Text="Target" VerticalAlignment="Center" Opacity="0.8"/>
+                <TextBox x:Name="TargetBox" Width="70"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="Min samples/cell" VerticalAlignment="Center" Opacity="0.8"/>
+                <TextBox x:Name="MinSamplesBox" Width="60"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="Max change %" VerticalAlignment="Center" Opacity="0.8"/>
+                <TextBox x:Name="MaxChangeBox" Width="60"/>
+            </StackPanel>
+            <CheckBox x:Name="RpmAcross" Content="RPM across" Margin="0,4,0,0"/>
+        </WrapPanel>
+
+        <!-- The rules that keep the numbers honest, each on when the log has the column for it. -->
+        <Expander Grid.Row="3" Header="Rules for leaving samples out" Margin="0,10,0,0" IsExpanded="False">
+            <WrapPanel ItemSpacing="10" LineSpacing="8" Margin="0,6,0,0">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="Coolant column" VerticalAlignment="Center" Opacity="0.8"/>
+                    <ComboBox x:Name="CoolantBox" MinWidth="150"/>
+                    <TextBlock Text="min" VerticalAlignment="Center" Opacity="0.8"/>
+                    <TextBox x:Name="MinCoolantBox" Width="60"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="Throttle column" VerticalAlignment="Center" Opacity="0.8"/>
+                    <ComboBox x:Name="ThrottleBox" MinWidth="150"/>
+                    <TextBlock Text="max rate" VerticalAlignment="Center" Opacity="0.8"/>
+                    <TextBox x:Name="MaxThrottleRateBox" Width="60"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="Injector column" VerticalAlignment="Center" Opacity="0.8"/>
+                    <ComboBox x:Name="InjectorBox" MinWidth="150"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="Steady for (ms)" VerticalAlignment="Center" Opacity="0.8"/>
+                    <TextBox x:Name="SteadyBox" Width="60"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="Wideband delay (ms)" VerticalAlignment="Center" Opacity="0.8"/>
+                    <TextBox x:Name="DelayBox" Width="60"/>
+                </StackPanel>
+            </WrapPanel>
+        </Expander>
+
+        <StackPanel Grid.Row="4" Orientation="Vertical" Spacing="8" Margin="0,10,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="Calculate" Content="Calculate corrections" Click="OnCalculate"/>
+                <Button x:Name="Apply" Content="Apply to the table" Click="OnApply" IsEnabled="{Binding HasResults}"
+                        ToolTip.Tip="Puts the proposed values into the table as one undoable edit (nothing saved yet)"/>
+                <TextBlock x:Name="Summary" VerticalAlignment="Center" Opacity="0.8" TextWrapping="Wrap"/>
+            </StackPanel>
+            <ListBox x:Name="ResultList" MaxHeight="240" MinHeight="40">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:VeCellResult">
+                        <Grid ColumnDefinitions="220,90,*" Margin="1">
+                            <TextBlock Grid.Column="0" Text="{Binding Where}"/>
+                            <TextBlock Grid.Column="1" Text="{Binding Samples, StringFormat='{}{0} samples'}" Opacity="0.7"/>
+                            <TextBlock Grid.Column="2" Text="{Binding Change}" FontWeight="SemiBold"/>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </StackPanel>
+
+        <TextBlock Grid.Row="5" Margin="0,10,0,0" Opacity="0.6" TextWrapping="Wrap"
+                   Text="Each logged sample lands in the nearest cell of the table; the proposal for that cell is the average correction over its samples, clamped to the maximum change. Nothing is written until Apply, and Apply is one undoable edit — Save As afterwards writes the file with corrected checksums."/>
+    </Grid>
+</Window>

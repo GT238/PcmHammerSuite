@@ -73,8 +73,9 @@ public partial class TunePage : UserControl
         this.BuildEditor();
     }
 
-    /// <summary>The page left the screen (another page chosen) or its window closed: stop listening to the engine, or
-    /// its next edit would touch controls that are no longer on screen - from the wrong thread, even.</summary>
+    /// <summary>The page left the screen (another page chosen) or its window closed: stop listening to the engine and
+    /// let its bindings go, or the engine's next change would touch controls that are no longer on screen — from the
+    /// wrong thread, even.</summary>
     private void Detach()
     {
         this.StopLive();
@@ -85,6 +86,7 @@ public partial class TunePage : UserControl
 
         this.UnhookEditor();
         this.viewModel = null;
+        this.DataContext = null;    // deactivates every binding, including the closed window's own tree
     }
 
     protected override void OnUnloaded(RoutedEventArgs e)
@@ -856,7 +858,11 @@ public partial class TunePage : UserControl
     {
         if (this.viewModel != null)
         {
-            HexWindow hex = new(this.viewModel);
+            HexWindow hex = new(this.viewModel, () =>
+            {
+                this.viewModel!.IsDirty = true;    // the hex view wrote bytes; Save As puts them on disk
+                this.RefreshCellTexts();
+            });
             hex.Show(TopLevel.GetTopLevel(this) as Window);
         }
     }
@@ -874,6 +880,44 @@ public partial class TunePage : UserControl
         LogMapWindow map = new(new LogMapViewModel(this.hookedEditor), logs);
         map.Show(TopLevel.GetTopLevel(this) as Window);
     }
+
+    private void OnVeWizard(object? sender, RoutedEventArgs e)
+    {
+        if (this.viewModel?.CurrentProject is not { } project || this.hookedEditor == null)
+        {
+            return;
+        }
+
+        List<string> logs = Directory.Exists(project.LogsFolder)
+            ? Directory.GetFiles(project.LogsFolder, "*.csv").OrderByDescending(File.GetLastWriteTime).ToList()
+            : new List<string>();
+        VeWizardWindow wizard = new(new VeWizardViewModel(this.hookedEditor), logs);
+        wizard.Show(TopLevel.GetTopLevel(this) as Window);
+    }
+
+    private void OnEditDefinition(object? sender, RoutedEventArgs e)
+    {
+        if (this.viewModel != null && this.hookedEditor != null)
+        {
+            DefinitionEditorWindow editor = new(this.viewModel, DefinitionDraft.From(this.hookedEditor.Table));
+            editor.Show(TopLevel.GetTopLevel(this) as Window);
+        }
+    }
+
+    private void OnNewTable(object? sender, RoutedEventArgs e)
+    {
+        if (this.viewModel?.BinData == null)
+        {
+            this.viewModel.Status = "Open a BIN first, then a new table can be described for it.";
+            return;
+        }
+
+        DefinitionEditorWindow editor = new(this.viewModel,
+            DefinitionDraft.Blank(this.viewModel.SelectedNode?.Table?.Category ?? "Other"));
+        editor.Show(TopLevel.GetTopLevel(this) as Window);
+    }
+
+    private void OnSaveDefinition(object? sender, RoutedEventArgs e) => _ = this.viewModel?.SaveMyDefinitionAsync();
 
     private void OnSwap(object? sender, RoutedEventArgs e)
     {

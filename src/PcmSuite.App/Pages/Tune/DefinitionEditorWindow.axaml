@@ -1,0 +1,125 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="PcmSuite.App.Pages.Tune.DefinitionEditorWindow"
+        Title="Table definition" Width="860" Height="720">
+    <Grid RowDefinitions="*,Auto" Margin="16">
+        <ScrollViewer>
+            <StackPanel Spacing="12">
+
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <TextBlock x:Name="Heading" FontSize="16" FontWeight="SemiBold"/>
+                    <TextBlock Text="Everything here describes one table: where its values sit in the BIN and how the bytes become numbers."
+                               Opacity="0.7" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </StackPanel>
+
+                <Expander IsExpanded="True" Header="What it is" HorizontalAlignment="Stretch">
+                    <StackPanel Spacing="8" Margin="0,8,0,0">
+                        <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6" MaxWidth="680" HorizontalAlignment="Left">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Name" VerticalAlignment="Center" Opacity="0.8"/>
+                            <TextBox Grid.Row="0" Grid.Column="1" x:Name="NameBox"/>
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Category" VerticalAlignment="Center" Opacity="0.8"/>
+                            <TextBox Grid.Row="1" Grid.Column="1" x:Name="CategoryBox"/>
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Sub-category" VerticalAlignment="Center" Opacity="0.8"/>
+                            <TextBox Grid.Row="2" Grid.Column="1" x:Name="SubCategoryBox"/>
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="Description" VerticalAlignment="Center" Opacity="0.8"/>
+                            <TextBox Grid.Row="3" Grid.Column="1" x:Name="DescriptionBox" Height="56" TextWrapping="Wrap"
+                                     AcceptsReturn="True"/>
+                        </Grid>
+                    </StackPanel>
+                </Expander>
+
+                <Expander IsExpanded="True" Header="Where the values are, and what they mean" HorizontalAlignment="Stretch">
+                    <StackPanel Spacing="8" Margin="0,8,0,0">
+                        <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6" MaxWidth="680" HorizontalAlignment="Left">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Address (hex)" VerticalAlignment="Center" Opacity="0.8"/>
+                            <TextBox Grid.Row="0" Grid.Column="1" x:Name="AddressBox" Watermark="0x8360"/>
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Rows" VerticalAlignment="Center" Opacity="0.8"/>
+                            <TextBox Grid.Row="1" Grid.Column="1" x:Name="RowsBox"/>
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Columns" VerticalAlignment="Center" Opacity="0.8"/>
+                            <TextBox Grid.Row="2" Grid.Column="1" x:Name="ColumnsBox"/>
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="Value size (bits)" VerticalAlignment="Center" Opacity="0.8"/>
+                            <ComboBox Grid.Row="3" Grid.Column="1" x:Name="ElementBitsBox" MinWidth="110"/>
+                            <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Spacing="16">
+                                <CheckBox x:Name="IsSignedBox" Content="Signed"/>
+                                <CheckBox x:Name="IsLittleEndianBox" Content="Little-endian"/>
+                            </StackPanel>
+                            <TextBlock Grid.Row="5" Grid.Column="0" Text="Units" VerticalAlignment="Center" Opacity="0.8"/>
+                            <TextBox Grid.Row="5" Grid.Column="1" x:Name="UnitsBox"/>
+                            <TextBlock Grid.Row="6" Grid.Column="0" Text="Decimals shown" VerticalAlignment="Center" Opacity="0.8"/>
+                            <TextBox Grid.Row="6" Grid.Column="1" x:Name="DecimalsBox"/>
+                            <TextBlock Grid.Row="7" Grid.Column="0" Text="Scaling (X = bytes)" VerticalAlignment="Center" Opacity="0.8"/>
+                            <TextBox Grid.Row="7" Grid.Column="1" x:Name="EquationBox" Watermark="X*0.25"/>
+                        </Grid>
+                        <TextBlock TextWrapping="Wrap" Opacity="0.7">
+                            A flag is a single on/off value inside a bigger word: set Rows and Columns to 1 and give the
+                            bit mask in hex.
+                        </TextBlock>
+                        <Grid ColumnDefinitions="130,*" RowSpacing="6" MaxWidth="680" HorizontalAlignment="Left">
+                            <TextBlock Grid.Column="0" Text="Flag mask (hex)" VerticalAlignment="Center" Opacity="0.8"/>
+                            <TextBox Grid.Column="1" x:Name="MaskBox" Watermark="0x01"/>
+                        </Grid>
+                    </StackPanel>
+                </Expander>
+
+                <Expander IsExpanded="False" Header="Column headings (across)" HorizontalAlignment="Stretch">
+                    <StackPanel Spacing="8" Margin="0,8,0,0">
+                        <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6" MaxWidth="680" HorizontalAlignment="Left">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Where from" VerticalAlignment="Center" Opacity="0.8"/>
+                            <ComboBox Grid.Row="0" Grid.Column="1" x:Name="XModeBox" MinWidth="190"/>
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Units" VerticalAlignment="Center" Opacity="0.8"/>
+                            <TextBox Grid.Row="1" Grid.Column="1" x:Name="XUnitsBox"/>
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Headings (typed)" VerticalAlignment="Center" Opacity="0.8"/>
+                            <TextBox Grid.Row="2" Grid.Column="1" x:Name="XLabelsBox" Watermark="400, 800, 1200, 1600"/>
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="Address (hex)" VerticalAlignment="Center" Opacity="0.8"/>
+                            <TextBox Grid.Row="3" Grid.Column="1" x:Name="XAddressBox" Watermark="0x8300"/>
+                            <TextBlock Grid.Row="4" Grid.Column="0" Text="Size (bits)" VerticalAlignment="Center" Opacity="0.8"/>
+                            <ComboBox Grid.Row="4" Grid.Column="1" x:Name="XBitsBox" MinWidth="110"/>
+                            <TextBlock Grid.Row="5" Grid.Column="0" Text="Scaling / decimals" VerticalAlignment="Center" Opacity="0.8"/>
+                            <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                <TextBox x:Name="XEquationBox" Width="140" Watermark="X*0.25"/>
+                                <TextBox x:Name="XDecimalsBox" Width="60" Watermark="0"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Expander>
+
+                <Expander IsExpanded="False" Header="Row headings (down)" HorizontalAlignment="Stretch">
+                    <StackPanel Spacing="8" Margin="0,8,0,0">
+                        <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6" MaxWidth="680" HorizontalAlignment="Left">
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Where from" VerticalAlignment="Center" Opacity="0.8"/>
+                            <ComboBox Grid.Row="0" Grid.Column="1" x:Name="YModeBox" MinWidth="190"/>
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Units" VerticalAlignment="Center" Opacity="0.8"/>
+                            <TextBox Grid.Row="1" Grid.Column="1" x:Name="YUnitsBox"/>
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Headings (typed)" VerticalAlignment="Center" Opacity="0.8"/>
+                            <TextBox Grid.Row="2" Grid.Column="1" x:Name="YLabelsBox" Watermark="15, 20, 25"/>
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="Address (hex)" VerticalAlignment="Center" Opacity="0.8"/>
+                            <TextBox Grid.Row="3" Grid.Column="1" x:Name="YAddressBox"/>
+                            <TextBlock Grid.Row="4" Grid.Column="0" Text="Size (bits)" VerticalAlignment="Center" Opacity="0.8"/>
+                            <ComboBox Grid.Row="4" Grid.Column="1" x:Name="YBitsBox" MinWidth="110"/>
+                            <TextBlock Grid.Row="5" Grid.Column="0" Text="Scaling / decimals" VerticalAlignment="Center" Opacity="0.8"/>
+                            <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                <TextBox x:Name="YEquationBox" Width="140" Watermark="X"/>
+                                <TextBox x:Name="YDecimalsBox" Width="60" Watermark="0"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Expander>
+
+                <TextBlock TextWrapping="Wrap" Opacity="0.7">
+                    Tables with row-by-row addresses or a stride keep that layout as it is; the parts above describe the
+                    rest.
+                </TextBlock>
+            </StackPanel>
+        </ScrollViewer>
+
+        <StackPanel Grid.Row="1" Spacing="8" Margin="0,10,0,0">
+            <ListBox x:Name="Problems" MaxHeight="130" MinHeight="0"/>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="Apply" Content="Apply to this session" Click="OnApply"
+                        ToolTip.Tip="Puts the described table into this session's definition; Save as my definition keeps it on disk"/>
+                <Button x:Name="CloseB" Content="Close" Click="OnClose"/>
+            </StackPanel>
+            <TextBlock x:Name="Outcome" Opacity="0.75" TextWrapping="Wrap"/>
+        </StackPanel>
+    </Grid>
+</Window>

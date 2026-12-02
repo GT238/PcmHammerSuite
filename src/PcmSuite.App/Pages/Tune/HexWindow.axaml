@@ -1,15 +1,34 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="PcmSuite.App.Pages.Tune.HexWindow"
-        Title="Hex view" Width="900" Height="640">
-    <Grid RowDefinitions="Auto,*" Margin="12">
+        Title="Hex view" Width="940" Height="680">
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="12">
+
         <StackPanel Orientation="Horizontal" Spacing="8">
             <TextBlock Text="Go to table:" VerticalAlignment="Center" Opacity="0.8"/>
             <ComboBox x:Name="TableList" MinWidth="320"/>
             <Button x:Name="Go" Content="Go" Click="OnGo"/>
             <TextBlock x:Name="Note" VerticalAlignment="Center" Opacity="0.7"/>
         </StackPanel>
-        <ListBox x:Name="Dump" Grid.Row="1" Margin="0,10,0,0"
-                 FontFamily="Consolas, Menlo, DejaVu Sans Mono, monospace" FontSize="12"/>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,10,0,0">
+            <TextBlock Text="Offset (hex)" VerticalAlignment="Center" Opacity="0.8"/>
+            <TextBox x:Name="OffsetBox" Width="110" Watermark="0x8360"/>
+            <TextBlock Text="Bytes (hex pairs)" VerticalAlignment="Center" Opacity="0.8"/>
+            <TextBox x:Name="BytesBox" MinWidth="220" Watermark="4A FC 01"/>
+            <Button x:Name="Write" Content="Write bytes" Click="OnWrite"
+                    ToolTip.Tip="Writes into the open BIN in memory — Save As on the Tune page puts it on disk"/>
+            <Button x:Name="UndoB" Content="Undo last write" Click="OnUndo"/>
+        </StackPanel>
+
+        <ListBox x:Name="Dump" Grid.Row="2" Margin="0,10,0,0"
+                 FontFamily="Consolas, Menlo, DejaVu Sans Mono, monospace" FontSize="12"
+                 SelectionChanged="OnRowSelected"/>
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="12" Margin="0,10,0,0">
+            <TextBlock x:Name="RowInfo" Opacity="0.8" TextWrapping="Wrap"/>
+            <TextBlock x:Name="EditsInfo" Opacity="0.7" TextWrapping="Wrap"
+                       Text="Edits go straight into the open BIN's bytes. They are not in the table undo history — note what you change, and Save As writes the file with corrected checksums."/>
+        </StackPanel>
     </Grid>
 </Window>

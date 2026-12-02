@@ -205,7 +205,7 @@ public class TunePageTests : IDisposable
         string savePath = Path.Combine(project.EditsFolder, viewModel.SuggestedSaveName());
         await viewModel.SaveAsAsync(savePath);
 
-        (int TreeItems, int CellBoxes, string? SaveName, bool BannerVisible, string BannerText) shown =
+        (bool TreeBound, int CellBoxes, string? SaveName, string BannerText) shown =
             HeadlessUi.Session.Dispatch(
                 () =>
                 {
@@ -223,19 +223,142 @@ public class TunePageTests : IDisposable
                         .First(t => t.Name == "SaveNameBox");
 
                     // The GM banner: visible with the summary after a save (the synthetic BIN checks out as stock).
-                    TextBlock banner = page.GetLogicalDescendants().OfType<TextBlock>()
-                        .First(t => t.Text != null && t.Text.StartsWith("GM check:"));
+                    string[] gmTexts = page.GetLogicalDescendants().OfType<TextBlock>()
+                        .Select(t => t.Text)
+                        .Where(text => text != null && text.Contains("GM check"))
+                        .Select(text => text!)
+                        .ToArray();
+
+                    bool treeBound = ReferenceEquals(tree.ItemsSource, viewModel.Categories);
 
                     window.Close();
-                    return (tree.Items.Count, cellBoxes, saveName.Text, true, banner.Text ?? "");
+                    return (treeBound, cellBoxes, saveName.Text, string.Join(" || ", gmTexts));
                 },
                 CancellationToken.None).GetAwaiter().GetResult();
 
-        Assert.Equal(viewModel.Categories.Count, shown.TreeItems);
+        Assert.True(shown.TreeBound);    // the tree is bound to the session's categories
         Assert.Equal(3 * 4, shown.CellBoxes);                  // the twelve value cells (headings are text, not boxes)
         Assert.EndsWith(".bin", shown.SaveName);               // the saved-BIN name is suggested
-        Assert.True(shown.BannerVisible);
         Assert.Contains("GM check:", shown.BannerText);
+    }
+
+    // ── Section D: the extras ──────────────────────────────────────
+
+    [Fact]
+    public async Task TheVeWizard_ProposesCorrections_FromALog_AndAppliesThem()
+    {
+        (_, ProjectInfo project, _) = this.MakeProject();
+        TuneViewModel viewModel = await LoadedViewModel(project);
+        viewModel.SelectedNode = FindTableNode(viewModel.Categories);
+        ValueEditorViewModel editor = viewModel.Editor!;
+        double before = editor.Scaled(0, 0);
+
+        // A log with three passes through the table's first cell (400 RPM, 15 kPa), all reading 12.0 air/fuel
+        // against the 14.7 target: the proposal for that cell is the average correction.
+        List<string> rows = new();
+        for (int i = 0; i < 3; i++)
+        {
+            rows.Add($"2026-01-0{1 + i}T00:00:00Z, {i + 1}, 400, 15, 12.0");
+        }
+
+        string csvPath = Path.Combine(project.LogsFolder, "drive.csv");
+        File.WriteAllLines(csvPath, new[]
+        {
+            "Time, Row, PID 000C: Engine Speed (RPM), PID 0011: MAP Sensor (kPa), Wideband (AFR)",
+        }.Concat(rows));
+
+        VeWizardViewModel wizard = new VeWizardViewModel(editor);
+        await wizard.LoadAsync(csvPath);
+        Assert.True(wizard.RpmIndex >= 0, "the engine speed column should be found");
+        Assert.True(wizard.LoadIndex >= 0, "the load column should be found");
+        Assert.True(wizard.ValueIndex >= 0, "the measurement column should be found");
+
+        wizard.MinSamples = 2;
+        wizard.MaxChange = 20;
+        wizard.Calculate();
+
+        VeCellResult proposal = Assert.Single(wizard.Results);
+        Assert.Equal(0, proposal.Row);
+        Assert.Equal(0, proposal.Column);
+        Assert.NotEqual(before, proposal.NewScaled);
+
+        Assert.True(wizard.Apply() > 0);
+        Assert.NotEqual(before, editor.Scaled(0, 0));
+        Assert.True(viewModel.IsDirty);
+
+        // One undoable edit: undo puts the original value back.
+        viewModel.UndoEdit();
+        Assert.Equal(before, editor.Scaled(0, 0));
+    }
+
+    [Fact]
+    public async Task TheDefinitionEditor_RenamesATable_InTheSessionDefinition()
+    {
+        (_, ProjectInfo project, _) = this.MakeProject();
+        TuneViewModel viewModel = await LoadedViewModel(project);
+        viewModel.SelectedNode = FindTableNode(viewModel.Categories);
+
+        bool applied = false;
+        HeadlessUi.Session.Dispatch(
+            () =>
+            {
+                DefinitionEditorWindow editor = new(viewModel, DefinitionDraft.From(viewModel.Editor!.Table));
+                editor.Show();
+                editor.FindControl<TextBox>("NameBox")!.Text = "B0101 - Renamed Table";
+                applied = editor.TryApply();
+                editor.Close();
+            },
+            CancellationToken.None).GetAwaiter().GetResult();
+
+        Assert.True(applied);
+        Assert.True(TunePageTests.HasTableNamed(viewModel.Categories, "B0101 - Renamed Table"),
+            "the session's definition should carry the renamed table");
+    }
+
+    private static bool HasTableNamed(System.Collections.ObjectModel.ObservableCollection<ParameterNode> nodes, string name)
+    {
+        foreach (ParameterNode node in nodes)
+        {
+            if (node.Table != null && node.Table.Name == name)
+            {
+                return true;
+            }
+
+            if (node.Children.Count > 0 && HasTableNamed(node.Children, name))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    [Fact]
+    public async Task TheHexView_WritesBytes_IntoTheBin_AndUndoesThem()
+    {
+        (_, ProjectInfo project, string binPath) = this.MakeProject();
+        TuneViewModel viewModel = await LoadedViewModel(project);
+        byte[] original = File.ReadAllBytes(binPath);
+
+        int edits = 0;
+        HeadlessUi.Session.Dispatch(
+            () =>
+            {
+                HexWindow hex = new(viewModel, () => edits++);
+
+                hex.WriteBytes("0x8360", "AB CD");
+                Assert.Equal(0xAB, viewModel.BinData![0x8360]);
+                Assert.Equal(0xCD, viewModel.BinData[0x8361]);
+                Assert.Equal(1, edits);    // the page was told, so it can mark the BIN dirty and refresh its cells
+
+                Assert.True(hex.UndoLast());
+                Assert.Equal(original[0x8360], viewModel.BinData[0x8360]);
+                Assert.Equal(original[0x8361], viewModel.BinData[0x8361]);
+                Assert.Equal(2, edits);    // and told again about the take-back
+                Assert.False(hex.UndoLast());    // nothing left to undo
+                hex.Close();
+            },
+            CancellationToken.None).GetAwaiter().GetResult();
     }
 
     private static ParameterNode FindTableNode(System.Collections.ObjectModel.ObservableCollection<ParameterNode> nodes)

@@ -30,6 +30,60 @@
                         ToolTip.Tip="The saved BIN passed the checksum check: hand it to the Read and write page"/>
             </WrapPanel>
 
+            <!-- Edits on the selection: undo/redo, clipboard, history, and the spreadsheet-style tools. -->
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <Button x:Name="UndoB" Content="Undo" Click="OnUndo" IsVisible="{Binding Editor.CanUndo}"
+                        ToolTip.Tip="Take back the last edit (Ctrl+Z)"/>
+                <Button x:Name="RedoB" Content="Redo" Click="OnRedo" IsVisible="{Binding Editor.CanRedo}"
+                        ToolTip.Tip="Put it back again (Ctrl+Y)"/>
+                <Button x:Name="CopyB" Content="Copy table" Click="OnCopyTable" IsVisible="{Binding Editor, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        ToolTip.Tip="The whole table with its axes, as spreadsheet text"/>
+                <ToggleButton x:Name="History" Content="History" IsVisible="{Binding Editor.CanUndo}" Click="OnHistoryClick"
+                              ToolTip.Tip="The edits to this table, newest first; double click one to undo back to it"/>
+                <Border x:Name="HistoryPanel" BorderThickness="1" BorderBrush="{DynamicResource ControlElevationBorderBrush}"
+                        IsVisible="False">
+                    <ListBox x:Name="HistoryList" MaxHeight="260" MinWidth="280"/>
+                </Border>
+                <Button x:Name="InterpolateB" Content="Interpolate" Click="OnInterpolate" IsVisible="{Binding Editor.Is2D}"
+                        ToolTip.Tip="Blend the block between its four corners (corners stay)"/>
+                <Button x:Name="SmoothB" Content="Smooth" Click="OnSmooth" IsVisible="{Binding Editor.Is2D}"
+                        ToolTip.Tip="Average each cell with its neighbours (corners stay)"/>
+                <TextBox x:Name="ScaleBox" Text="1.05" Width="80"
+                         IsVisible="{Binding Editor, Converter={x:Static ObjectConverters.IsNotNull}}"
+                         ToolTip.Tip="Factor to multiply by"/>
+                <Button x:Name="ScaleB" Content="Scale" Click="OnScale" IsVisible="{Binding Editor, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        ToolTip.Tip="Multiply the selection (or the whole table) by the factor"/>
+                <ToggleButton x:Name="Live" Content="Live" IsVisible="{Binding Editor.Is2D}" Click="OnLiveToggleClick"
+                              ToolTip.Tip="Show which cell the engine is in right now (needs the Logger page logging)"/>
+            </WrapPanel>
+
+            <!-- Compare, definitions, and the windows. -->
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <Button x:Name="CompareStockB" Content="{Binding StockBinLabel}" Click="OnCompareStock"
+                        IsVisible="{Binding CanOfferStock}" ToolTip.Tip="Compare against the stock BIN found for this one"/>
+                <Button x:Name="CompareB" Content="Compare with BIN…" Click="OnCompare"/>
+                <Button x:Name="WorkbenchB" Content="Compare workbench…" Click="OnWorkbench" IsVisible="{Binding IsComparing}"
+                        ToolTip.Tip="Every table that differs from the comparison BIN"/>
+                <Button x:Name="ClearCompareB" Content="Clear comparison" Click="OnClearCompare" IsVisible="{Binding IsComparing}"/>
+                <Button x:Name="HexB" Content="Hex view…" Click="OnHexView"/>
+                <Button x:Name="LogMapB" Content="Log map…" Click="OnLogMap" IsVisible="{Binding Editor, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                <Button x:Name="VeWizardB" Content="VE wizard…" Click="OnVeWizard" IsVisible="{Binding Editor.Is2D}"
+                        ToolTip.Tip="Corrections for this table from a log the Logger recorded"/>
+                <Button x:Name="DefinitionB" Content="Definition…" Click="OnEditDefinition" IsVisible="{Binding Editor, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        ToolTip.Tip="Where this table sits in the BIN and how its bytes become numbers"/>
+                <Button x:Name="NewTableB" Content="New table…" Click="OnNewTable"
+                        ToolTip.Tip="Describe a table the XDF does not have"/>
+                <Button x:Name="SaveDefinitionB" Content="Save as my definition" Click="OnSaveDefinition"
+                        ToolTip.Tip="Keep the tables on screen as this BIN's definition in the XDF library; the next BIN with this OS finds it by itself"/>
+                <Button x:Name="SwapB" Content="Swap segments…" Click="OnSwap"/>
+                <Button x:Name="UndoSwapB" Content="Undo segment swap" Click="OnUndoSwap"
+                        ToolTip.Tip="Put the segments back as they were before the last swap"/>
+                <Button x:Name="FindTablesB" Content="Copy tables from a similar BIN…" Click="OnFindTables"/>
+                <Button x:Name="UndoCopyB" Content="Undo table copy" Click="OnUndoCopy"
+                        ToolTip.Tip="Put the tables back as they were before the last copy"/>
+                <Button x:Name="ChangeLogB" Content="Change log" Click="OnChangeLog" IsVisible="{Binding Editor, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                <Button x:Name="ExportNotesB" Content="Export notes…" Click="OnExportNotes"/>
+            </WrapPanel>
             <TextBlock Text="The BIN being tuned is chosen on the Vehicle page, with the project." Opacity="0.6" TextWrapping="Wrap"/>
         </StackPanel>
 
