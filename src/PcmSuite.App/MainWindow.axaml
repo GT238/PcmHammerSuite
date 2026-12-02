@@ -21,11 +21,11 @@
                 <ListBox x:Name="Navigation" SelectionChanged="OnNavigate" Margin="6,0">
                     <ListBoxItem Tag="vehicle" Content="Vehicle"/>
                     <ListBoxItem Tag="readwrite" Content="Read and write"/>
-                    <ListBoxItem Tag="log" Content="Log"/>
+                    <ListBoxItem Tag="log" Content="Logger"/>
                     <ListBoxItem Tag="codes" Content="Trouble codes"/>
                     <ListBoxItem Tag="tune" Content="Tune"/>
                     <ListBoxItem Tag="help" Content="Help"/>
-                    <ListBoxItem Tag="logs" Content="Logs"/>
+                    <ListBoxItem Tag="logs" Content="System Logs"/>
                     <ListBoxItem Tag="settings" Content="Settings"/>
                 </ListBox>
             </DockPanel>

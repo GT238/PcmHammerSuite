@@ -7,23 +7,37 @@
 
         <StackPanel Grid.Column="0" Spacing="10">
             <TextBlock Text="Help" FontSize="26" FontWeight="SemiBold"/>
-            <TextBlock Text="Topics" Opacity="0.8"/>
-            <ListBox x:Name="TopicList" ItemsSource="{Binding Topics}" SelectedItem="{Binding SelectedTopic}" MinHeight="160"/>
+            <TextBlock Text="Topics — the manuals, then the app's own pages" Opacity="0.8" TextWrapping="Wrap"/>
+            <ListBox x:Name="TopicList" ItemsSource="{Binding Topics}" SelectedItem="{Binding SelectedTopic}" MinHeight="240"/>
             <Button x:Name="About" Content="About and credits" Command="{Binding ShowTopicCommand}" CommandParameter="about"/>
         </StackPanel>
 
-        <StackPanel Grid.Column="1" Spacing="8" Margin="12,0,0,0">
-            <TextBlock Text="Search the help" Opacity="0.8"/>
+        <StackPanel Grid.Column="1" Spacing="8" Margin="12,44,0,0">
+            <TextBlock Text="Search the help and both manuals" Opacity="0.8"/>
             <TextBox x:Name="SearchBox" Text="{Binding SearchText}" PlaceholderText="Type words to look for"/>
-            <ListBox x:Name="ResultList" ItemsSource="{Binding Results}" MinHeight="240" MaxHeight="420"
+            <ListBox x:Name="ResultList" ItemsSource="{Binding Results}" MinHeight="260" MaxHeight="420"
                      SelectionChanged="OnResultPicked" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
         </StackPanel>
 
-        <Border Grid.Column="2" BorderThickness="1" BorderBrush="{DynamicResource ControlElevationBorderBrush}"
-                Padding="14" Margin="12,0,0,0">
-            <ScrollViewer>
-                <TextBlock x:Name="PageTextBlock" Text="{Binding PageText}" TextWrapping="Wrap"/>
-            </ScrollViewer>
-        </Border>
+        <!-- The topic: the manuals as HTML in the built-in web view (with a browser fallback), the app's own pages as text. -->
+        <Grid Grid.Column="2" RowDefinitions="Auto,*" Margin="12,0,0,0">
+            <DockPanel LastChildFill="True">
+                <Button x:Name="OpenBrowser" Content="Open in your browser" DockPanel.Dock="Right"
+                        Click="OnOpenInBrowser" IsVisible="{Binding PageHtml, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                <TextBlock x:Name="ManualNote" Text="The manual, as it was written for it." Opacity="0.7"
+                           VerticalAlignment="Center" TextWrapping="Wrap"
+                           IsVisible="{Binding PageHtml, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+            </DockPanel>
+
+            <ContentControl x:Name="WebViewHost" Grid.Row="1" Margin="0,10,0,0"
+                            IsVisible="{Binding PageHtml, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+
+            <Border Grid.Row="1" BorderThickness="1" BorderBrush="{DynamicResource ControlElevationBorderBrush}"
+                    Padding="14" IsVisible="{Binding PageHtml, Converter={x:Static ObjectConverters.IsNull}}">
+                <ScrollViewer>
+                    <TextBlock x:Name="PageTextBlock" Text="{Binding PageText}" TextWrapping="Wrap"/>
+                </ScrollViewer>
+            </Border>
+        </Grid>
     </Grid>
 </UserControl>

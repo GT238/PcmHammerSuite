@@ -38,6 +38,11 @@
              Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\extern\PcmTuner\src\PcmSuite.Tuning.Views\Profiles\*.LogProfile"
              Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The manuals: PCM Hammer's (which covers its Flash and Logger), and the Tuner's own. Shown on the Help page. -->
+    <Content Include="..\..\extern\PcmHammer\Apps\UI\Shared\help.html"
+             Link="Help\PcmHammer-help.html" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\extern\PcmTuner\src\PcmSuite.Tuning.Views\Help\Tuner.html"
+             Link="Help\Tuner.html" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
@@ -45,6 +50,7 @@
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="Avalonia.Controls.WebView" />
     <PackageReference Include="FluentAvaloniaUI" />
     <!-- The same view-model toolkit the Tuner's view models use (and a transitive dependency of its project already). -->
     <PackageReference Include="CommunityToolkit.Mvvm" />

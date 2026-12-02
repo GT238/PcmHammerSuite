@@ -8,20 +8,24 @@ using PcmSuite.Tune;
 namespace PcmSuite.App.Pages.Help;
 
 /// <summary>
-/// The Help page: short pages on how the app works, searchable through the Tuner's own help-search engine. The pages
-/// are written here, in the app, so they say what this app does rather than what the screens it was built from do.
+/// The Help page. Two kinds of topic: the manuals that ship with the app (PCM Hammer's — which cover its Flash and
+/// Logger — and the Tuner's own), shown as the HTML they were written in, and the app's own pages, written here as
+/// plain text. The search covers both; picking a result opens the page it came from.
 /// </summary>
 public partial class HelpViewModel : ObservableObject
 {
     private readonly Dictionary<string, string> pages = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> pageTitles = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> manualTopics = new(StringComparer.OrdinalIgnoreCase);
     private readonly AppLog log;
 
     public HelpViewModel(AppLog log)
     {
         this.log = log;
         this.Index = new HelpSearch();
-        this.WritePages();
+        this.WriteAppPages();
+        this.AddManual("pcmhammer", "Flash and Logger (PCM Hammer's manual)", "Help/PcmHammer-help.html");
+        this.AddManual("tuner", "The Tuner (manual)", "Help/Tuner.html");
 
         foreach (string topic in this.pageTitles.Keys)
         {
@@ -40,8 +44,13 @@ public partial class HelpViewModel : ObservableObject
     [ObservableProperty]
     public partial string? SelectedTopic { get; set; }
 
+    /// <summary>The text of the selected topic when it is one of the app's own pages; empty for a manual.</summary>
     [ObservableProperty]
     public partial string PageText { get; set; } = string.Empty;
+
+    /// <summary>The HTML document of the selected topic when it is a manual; null for the app's own pages.</summary>
+    [ObservableProperty]
+    public partial string? PageHtml { get; set; }
 
     [ObservableProperty]
     public partial string SearchText { get; set; } = string.Empty;
@@ -50,7 +59,8 @@ public partial class HelpViewModel : ObservableObject
     {
         if (value != null && this.pages.TryGetValue(value, out string? text))
         {
-            this.PageText = text;
+            this.PageHtml = this.manualTopics.Contains(value) ? text : null;
+            this.PageText = this.PageHtml == null ? text : string.Empty;
         }
     }
 
@@ -73,16 +83,6 @@ public partial class HelpViewModel : ObservableObject
         }
     }
 
-    /// <summary>The About and credits button on the topics list.</summary>
-    [RelayCommand]
-    private void ShowTopic(string topic)
-    {
-        if (this.pages.ContainsKey(topic))
-        {
-            this.SelectedTopic = topic;
-        }
-    }
-
     /// <summary>The topic a search result came from: picking it shows the whole page.</summary>
     public void ShowTopicOfResult(string result)
     {
@@ -94,14 +94,50 @@ public partial class HelpViewModel : ObservableObject
         }
     }
 
-    private void WritePages()
+    /// <summary>The About and credits button on the topics list.</summary>
+    [RelayCommand]
+    private void ShowTopic(string topic)
+    {
+        if (this.pages.ContainsKey(topic))
+        {
+            this.SelectedTopic = topic;
+        }
+    }
+
+    /// <summary>A manual shipped beside the exe, shown as HTML and searchable like the app's own pages.</summary>
+    private void AddManual(string topic, string title, string relativePath)
+    {
+        this.manualTopics.Add(topic);
+        try
+        {
+            string path = System.IO.Path.Combine(AppContext.BaseDirectory, relativePath);
+            if (!File.Exists(path))
+            {
+                this.pageTitles[topic] = title;
+                this.pages[topic] = title + " — the manual file is missing from this installation (" + relativePath + ").";
+                return;
+            }
+
+            string html = File.ReadAllText(path);
+            this.pageTitles[topic] = title;
+            this.pages[topic] = html;
+            this.Index.AddPage(topic, title, html);
+        }
+        catch (Exception exception)
+        {
+            this.pageTitles[topic] = title;
+            this.pages[topic] = "The manual could not be read: " + exception.Message;
+        }
+    }
+
+    private void WriteAppPages()
     {
         this.Add("about", "About PcmSuite", $"""
             <h1>About PcmSuite</h1>
             <p>{this.log.BuildDetails}</p>
             <p>PcmSuite is one app over two engines: PCM Hammer's PcmLibrary (the interface, reading, writing, kernels
             and logging) and the Tuner's engine (definitions, the BIN and XDF, checksums, the GM check). The Vehicle
-            page owns the interface and the project; Read and write and the Tune page work on what it finds; the Log
+            page owns the interface and the project; Read and write and the Tune page work on what it finds; the Logger
             page watches the engine run and hands its readings to the tables.</p>
             <h2>Credits</h2>
             <p>Built on PCM Hammer and on the Tuner, both open source, and on the Avalonia UI. The GM calibration
@@ -129,7 +165,7 @@ public partial class HelpViewModel : ObservableObject
             """);
         this.Add("logging", "Logging", """
             <h1>Logging</h1>
-            <p>The Log page prepares itself when the interface connects: it lists the parameters this PCM supports.
+            <p>The Logger page prepares itself when the interface connects: it lists the parameters this PCM supports.
             Apply a profile (Overview, Fuel Trims, VE Tuning...) or tick parameters, then Start logging. Record to the
             project writes a CSV into the project's logs folder.</p>
             <p>Clicking the chart shows or hides traces; hiding a trace does not stop it being logged or recorded.
@@ -165,7 +201,7 @@ public partial class HelpViewModel : ObservableObject
             <h1>When something does not work</h1>
             <p>The interface does not open: check it is plugged in, then Choose interface and pick it again.</p>
             <p>Connected but the PCM does not answer: the shared interface sometimes needs Re-initialize (Vehicle
-            page). The Logs page shows what was actually sent and received.</p>
+            page). The System Logs page shows what was actually sent and received.</p>
             <p>Logging starts but stays at zero: the DPID stream may not have opened - Stop, then Start again. If a
             table cannot be traced live, its axis values are probably stored in the BIN rather than the XDF; the page
             says so.</p>
