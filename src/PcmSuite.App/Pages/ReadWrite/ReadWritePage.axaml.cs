@@ -53,6 +53,32 @@ public partial class ReadWritePage : UserControl
             return await question.ShowDialog<bool>(window);
         };
 
+        // Browse: any BIN or PHZ from anywhere (an operating system for an OS change is rarely in the project).
+        viewModel.PickBinFile = async startFolder =>
+        {
+            if (TopLevel.GetTopLevel(this) is not { } top)
+            {
+                return null;
+            }
+
+            IStorageFolder? start = startFolder != null && Directory.Exists(startFolder)
+                ? await top.StorageProvider.TryGetFolderFromPathAsync(startFolder)
+                : null;
+            var picked = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Choose the file to verify or write",
+                AllowMultiple = false,
+                SuggestedStartLocation = start,
+                FileTypeFilter = new[]
+                {
+                    new FilePickerFileType("PCM images") { Patterns = new[] { "*.bin", "*.phz" } },
+                    FilePickerFileTypes.All,
+                },
+            });
+
+            return picked.Count == 1 ? picked[0].TryGetLocalPath() : null;
+        };
+
         viewModel.PickSavePath = async () =>
         {
             Window? window = TopLevel.GetTopLevel(this) as Window;

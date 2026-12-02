@@ -205,4 +205,115 @@ public class ReadWriteViewModelTests : IDisposable
         log.AddUserMessage("fresh line");
         Assert.Single(viewModel.OperationLog);
     }
+
+    // ── A file from anywhere (an OS change comes from a file that is not in the project) ──
+
+    private string OutsideFile(string name = "Stock OS 12212156.bin")
+    {
+        string folder = Path.Combine(this.scratch, "downloads");
+        Directory.CreateDirectory(folder);
+        string path = Path.Combine(folder, name);
+        File.WriteAllBytes(path, new byte[] { 1, 2, 3, 4 });
+        return path;
+    }
+
+    [Fact]
+    public async Task Browse_PutsAFileFromOutsideTheProjectInTheList_SelectedAndNotCopied()
+    {
+        ReadWriteViewModel viewModel = await ConnectedViewModelWithProject();
+        string outside = this.OutsideFile();
+        string? startedIn = "(not asked)";
+        viewModel.PickBinFile = start =>
+        {
+            startedIn = start;
+            return Task.FromResult<string?>(outside);
+        };
+
+        await viewModel.BrowseCommand.ExecuteAsync(null);
+
+        Assert.NotNull(viewModel.SelectedFile);
+        Assert.Equal(outside, viewModel.SelectedFile!.Path);
+        Assert.Equal(ReadWriteViewModel.ElsewhereLabel, viewModel.SelectedFile.Folder);
+        Assert.Contains("nothing is copied", viewModel.Status);
+        Assert.True(viewModel.VerifyReady && viewModel.WriteReady == (viewModel.SelectedWriteType != null));
+        Assert.Contains("edits", startedIn);                          // the first time it starts in the project's saved tunes
+        Assert.Single(Directory.GetFiles(Path.GetDirectoryName(outside)!));    // and the file is still only where it was
+    }
+
+    [Fact]
+    public async Task Browse_RemembersTheFolder_AndKeepsTheFileInTheListAfterARefresh()
+    {
+        ReadWriteViewModel viewModel = await ConnectedViewModelWithProject();
+        string outside = this.OutsideFile();
+        string? startedIn = null;
+        viewModel.PickBinFile = start =>
+        {
+            startedIn = start;
+            return Task.FromResult<string?>(outside);
+        };
+        await viewModel.BrowseCommand.ExecuteAsync(null);
+
+        viewModel.RefreshFilesCommand.Execute(null);
+        Assert.Contains(viewModel.ProjectFiles, f => f.Path == outside);    // still there, and still selected
+        Assert.Equal(outside, viewModel.SelectedFile?.Path);
+
+        await viewModel.BrowseCommand.ExecuteAsync(null);                   // the second time: where it looked last
+        Assert.Equal(Path.GetDirectoryName(outside), startedIn);
+        Assert.Single(viewModel.ProjectFiles, f => f.Path == outside);      // the same file is listed once
+    }
+
+    [Fact]
+    public async Task Browse_Cancelled_ChangesNothing()
+    {
+        ReadWriteViewModel viewModel = await ConnectedViewModelWithProject();
+        viewModel.PickBinFile = _ => Task.FromResult<string?>(null);    // the dialog was cancelled
+
+        await viewModel.BrowseCommand.ExecuteAsync(null);
+
+        Assert.Null(viewModel.SelectedFile);
+        Assert.Empty(viewModel.ProjectFiles);
+    }
+
+    [Fact]
+    public async Task Browse_WorksWithNoProjectOpen_ForVerifyAndWrite()
+    {
+        (AppLog log, ConnectionService connection, BusLease lease, ProjectService projects) = MakeServices();
+        ReadWriteViewModel viewModel = await ConnectedViewModel(log, connection, lease, projects);
+        string outside = this.OutsideFile();
+        viewModel.PickBinFile = _ => Task.FromResult<string?>(outside);
+
+        await viewModel.BrowseCommand.ExecuteAsync(null);
+
+        Assert.Equal(outside, viewModel.SelectedFile?.Path);    // a project is needed to read into, not to write from
+        Assert.True(viewModel.VerifyReady);
+        Assert.False(viewModel.ReadReady);
+    }
+
+    [Fact]
+    public async Task UseFile_AMissingFile_SaysSo_AndSelectsNothing()
+    {
+        ReadWriteViewModel viewModel = await ConnectedViewModelWithProject();
+
+        viewModel.UseFile(Path.Combine(this.scratch, "nothing here.bin"));
+
+        Assert.Null(viewModel.SelectedFile);
+        Assert.Contains("is not there", viewModel.Status);
+    }
+
+    [Fact]
+    public async Task UseFile_AFileThatIsAlsoInTheProject_IsListedOnce_UnderTheProjectsName()
+    {
+        (AppLog log, ConnectionService connection, BusLease lease, ProjectService projects) = MakeServices();
+        ProjectInfo project = projects.Create(new ProjectInfo { Name = "Commodore VT" });
+        projects.Open(project);
+        project.EnsureFolders();
+        string inProject = Path.Combine(project.EditsFolder, "tune v1.bin");
+        File.WriteAllBytes(inProject, new byte[] { 9, 9 });
+        ReadWriteViewModel viewModel = await ConnectedViewModel(log, connection, lease, projects);
+
+        viewModel.UseFile(inProject);    // browsed to a file that is in the project's own folder
+
+        Assert.Single(viewModel.ProjectFiles, f => f.Path == inProject);
+        Assert.Equal("edits", viewModel.SelectedFile?.Folder);
+    }
 }

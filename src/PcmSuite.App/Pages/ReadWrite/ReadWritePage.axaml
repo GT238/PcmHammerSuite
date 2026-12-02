@@ -55,19 +55,21 @@
                 <!-- ── Verify and write ──────────────────────────────────────── -->
                 <Expander IsExpanded="True" Header="Verify and write" HorizontalAlignment="Stretch">
                     <StackPanel Spacing="10" Margin="0,8,0,0">
-                        <TextBlock Text="File from the project" Opacity="0.7"/>
+                        <TextBlock Text="File to check, verify or write: one of the project's, or Browse for any file" Opacity="0.7"/>
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <ComboBox x:Name="Files" ItemsSource="{Binding ProjectFiles}" SelectedItem="{Binding SelectedFile}"
                                       MinWidth="420" HorizontalAlignment="Left">
                                 <ComboBox.ItemTemplate>
                                     <DataTemplate x:DataType="vm:ReadWriteViewModel+ProjectBin">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <StackPanel Orientation="Horizontal" Spacing="8" ToolTip.Tip="{Binding Path}">
                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
                                             <TextBlock Text="{Binding Folder}" Opacity="0.6"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ComboBox.ItemTemplate>
                             </ComboBox>
+                            <Button x:Name="Browse" Content="Browse..." Command="{Binding BrowseCommand}" VerticalAlignment="Center"
+                                    ToolTip.Tip="Choose a BIN or PHZ from anywhere, for example a different operating system. It is used where it is; nothing is copied."/>
                             <Button x:Name="RefreshFiles" Content="Refresh" Command="{Binding RefreshFilesCommand}" VerticalAlignment="Center"/>
                         </StackPanel>
 

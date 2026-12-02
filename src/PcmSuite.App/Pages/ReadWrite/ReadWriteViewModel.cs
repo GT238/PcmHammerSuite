@@ -405,37 +405,107 @@ public partial class ReadWriteViewModel : ObservableObject
 
     // ── File list ─────────────────────────────────────────────────
 
-    /// <summary>Every BIN or package in the open project (saved tunes, reads, and anything loose in the folder), newest first.</summary>
+    // ── A file from anywhere ──────────────────────────────────────
+    // A write often takes a file that is not in the project: an operating system downloaded for an OS change, another
+    // vehicle's tune. It is used where it is (nothing is copied), and the same checks apply to it as to any file.
+
+    /// <summary>
+    /// Chooses a BIN or PHZ from anywhere on the computer, starting in the folder given (null: the dialog's own choice).
+    /// The page sets the file dialog; without one, nothing can be browsed.
+    /// </summary>
+    public Func<string?, Task<string?>> PickBinFile { get; set; } = _ => Task.FromResult<string?>(null);
+
+    // Files chosen with Browse stay in the list for this run, though they are outside the project.
+    private readonly List<string> browsedFiles = new List<string>();
+    private string? lastBrowsedFolder;
+
+    /// <summary>Choose a file from anywhere to verify or write.</summary>
+    [RelayCommand]
+    private async Task BrowseAsync()
+    {
+        if (this.Busy)
+        {
+            return;
+        }
+
+        // Start where the person last looked; the first time, in the project's saved tunes (or the project itself).
+        string? start = this.lastBrowsedFolder ?? this.projects.Project?.EditsFolder ?? this.projects.Project?.ProjectFolder;
+        string? path = await this.PickBinFile(start);
+        if (!string.IsNullOrWhiteSpace(path))
+        {
+            this.UseFile(path);
+        }
+    }
+
+    /// <summary>Put a file from anywhere in the list and select it. It is written from where it is, not copied into the project.</summary>
+    public void UseFile(string path)
+    {
+        if (!File.Exists(path))
+        {
+            this.Status = "That file is not there: " + path;
+            return;
+        }
+
+        string full = Path.GetFullPath(path);
+        if (!this.browsedFiles.Any(f => string.Equals(f, full, StringComparison.OrdinalIgnoreCase)))
+        {
+            this.browsedFiles.Add(full);
+        }
+
+        this.lastBrowsedFolder = Path.GetDirectoryName(full);
+        this.RefreshFiles();
+        if (this.ProjectFiles.FirstOrDefault(f => string.Equals(f.Path, full, StringComparison.OrdinalIgnoreCase)) is { } file)
+        {
+            this.SelectedFile = file;
+            this.Status = "Using " + file.Name + " from " + (file.Folder == ElsewhereLabel ? this.lastBrowsedFolder : "the project's " + file.Folder + " folder") +
+                          ". It is used where it is; nothing is copied. Check file checksums, then choose how to write it.";
+        }
+    }
+
+    /// <summary>What the list says about a file outside the project.</summary>
+    public const string ElsewhereLabel = "elsewhere";
+
+    /// <summary>
+    /// Every BIN or package in the open project (saved tunes, reads, and anything loose in the folder), then any chosen with
+    /// Browse, newest first. With no project open, only the files chosen with Browse.
+    /// </summary>
     [RelayCommand]
     private void RefreshFiles()
     {
         this.ProjectFiles.Clear();
-        if (this.projects.Project is not { } project)
-        {
-            this.RefreshReadyStates();
-            return;
-        }
 
         List<ProjectBin> files = new List<ProjectBin>();
-        foreach ((string folder, string label) in new[]
-                 {
-                     (project.EditsFolder, "edits"),
-                     (project.ReadsFolder, "reads"),
-                     (project.ProjectFolder, "project"),
-                 })
+        if (this.projects.Project is { } project)
         {
-            if (!Directory.Exists(folder))
+            foreach ((string folder, string label) in new[]
+                     {
+                         (project.EditsFolder, "edits"),
+                         (project.ReadsFolder, "reads"),
+                         (project.ProjectFolder, "project"),
+                     })
             {
-                continue;
-            }
-
-            foreach (string file in Directory.GetFiles(folder))
-            {
-                if (file.EndsWith(".bin", StringComparison.OrdinalIgnoreCase) ||
-                    file.EndsWith(".phz", StringComparison.OrdinalIgnoreCase))
+                if (!Directory.Exists(folder))
                 {
-                    files.Add(new ProjectBin(file, Path.GetFileName(file), label));
+                    continue;
                 }
+
+                foreach (string file in Directory.GetFiles(folder))
+                {
+                    if (file.EndsWith(".bin", StringComparison.OrdinalIgnoreCase) ||
+                        file.EndsWith(".phz", StringComparison.OrdinalIgnoreCase))
+                    {
+                        files.Add(new ProjectBin(file, Path.GetFileName(file), label));
+                    }
+                }
+            }
+        }
+
+        // The files chosen with Browse (one that is also in the project is listed once, under the project's name for it).
+        foreach (string browsed in this.browsedFiles)
+        {
+            if (File.Exists(browsed) && !files.Any(f => string.Equals(f.Path, browsed, StringComparison.OrdinalIgnoreCase)))
+            {
+                files.Add(new ProjectBin(browsed, Path.GetFileName(browsed), ElsewhereLabel));
             }
         }
 
