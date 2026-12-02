@@ -188,6 +188,7 @@ public partial class ReadWriteViewModel : ObservableObject
             return;
         }
 
+        this.Status = "Reading the PCM... progress is shown above; Cancel stops it.";    // not the last operation's result
         this.Busy = true;
         CancellationTokenSource cts = new CancellationTokenSource();
         this.cancellation = cts;
@@ -243,6 +244,7 @@ public partial class ReadWriteViewModel : ObservableObject
             return;
         }
 
+        this.Status = "Comparing the file with the PCM... progress is shown above; Cancel stops it.";
         this.Busy = true;
         CancellationTokenSource cts = new CancellationTokenSource();
         this.cancellation = cts;
@@ -303,10 +305,11 @@ public partial class ReadWriteViewModel : ObservableObject
             return;
         }
 
+        WriteChoice choice = this.SelectedWriteType;
+        this.Status = "Writing (" + choice.Label + ")... progress is shown above; Cancel stops it.";    // replaces an earlier "Write cancelled."
         this.Busy = true;
         CancellationTokenSource cts = new CancellationTokenSource();
         this.cancellation = cts;
-        WriteChoice choice = this.SelectedWriteType;
         try
         {
             this.BeginOperationLog();

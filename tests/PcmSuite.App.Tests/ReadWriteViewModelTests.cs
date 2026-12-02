@@ -122,6 +122,53 @@ public class ReadWriteViewModelTests : IDisposable
 
         Assert.False(viewModel.Busy);
         Assert.Equal("Write cancelled.", viewModel.Status);
+
+        // Nothing was started: no write manager, no bus taken, nothing sent to the PCM.
+        Assert.False(lease.IsHeld);
+        Assert.DoesNotContain(log.Entries, e => e.Message.StartsWith("Writing "));
+        Assert.Empty(viewModel.OperationLog);
+    }
+
+    [Fact]
+    public async Task Write_AfterANo_ThenAYes_ShowsItIsWriting_NotTheOldCancelledMessage()
+    {
+        (AppLog log, ConnectionService connection, BusLease lease, ProjectService projects) = MakeServices();
+        projects.Open(projects.Create(new ProjectInfo { Name = "Commodore VT" }));
+        File.WriteAllText(Path.Combine(projects.Project!.ReadsFolder, "PCM_Read_20260101_010101.bin"), "not a real image");
+        ReadWriteViewModel viewModel = await ReadWriteViewModelTests.ConnectedViewModel(log, connection, lease, projects);
+        viewModel.SelectedFile = viewModel.ProjectFiles.First();
+        viewModel.SelectedWriteType = viewModel.WriteChoices.First(w => w.Type == WriteType.TestWrite);
+
+        viewModel.PromptYesNo = (_, _) => Task.FromResult(false);
+        await viewModel.WriteCommand.ExecuteAsync(null);
+        Assert.Equal("Write cancelled.", viewModel.Status);
+
+        // Pressed again, and this time yes. While the write runs the status must say so (it is only replaced when the
+        // operation ends otherwise, and "Write cancelled." sat there for the whole write). The mock cannot write a real
+        // image, so the write ends at once with a failure: the status seen from inside the operation is what matters.
+        string? seenWhileWriting = null;
+        viewModel.PromptYesNo = (title, _) =>
+        {
+            if (title != "Ready to write?")
+            {
+                seenWhileWriting ??= viewModel.Status;    // PCM Hammer's own question, asked from inside the write
+            }
+
+            return Task.FromResult(title == "Ready to write?");
+        };
+        viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ReadWriteViewModel.Busy) && viewModel.Busy)
+            {
+                seenWhileWriting ??= viewModel.Status;
+            }
+        };
+
+        await viewModel.WriteCommand.ExecuteAsync(null);
+
+        Assert.NotNull(seenWhileWriting);
+        Assert.StartsWith("Writing (", seenWhileWriting);
+        Assert.DoesNotContain("cancelled", seenWhileWriting);
     }
 
     [Fact]
