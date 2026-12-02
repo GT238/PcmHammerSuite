@@ -52,6 +52,13 @@ public sealed class BusLease
     /// <summary>True while logging is paused for a lease, or being started again afterwards.</summary>
     public bool IsPaused => this.paused;
 
+    /// <summary>
+    /// True while a lease is held: a read, write, verify, identify or re-initialize is using the interface right now.
+    /// Nothing may close or dispose the interface then - pulling it from under a write can leave the PCM unusable - so
+    /// Disconnect and closing the window refuse while this is true.
+    /// </summary>
+    public bool IsHeld => this.oneAtATime.CurrentCount == 0;
+
     /// <summary>Whether the Log page currently has a logging loop registered for pausing. For the tests.</summary>
     internal bool HasRegisteredLogging => this.logging != null;
 
@@ -113,6 +120,21 @@ public sealed class BusLease
     {
         await this.CancelResumeAsync();
         this.paused = false;
+    }
+
+    /// <summary>
+    /// Stop logging for good before the interface goes away (Disconnect, closing the window): cancel a resume in progress,
+    /// stop the running loop - which closes any recording - and forget what was paused. The Log page hears about it through
+    /// the controller's own Stopped event. Do not call this while a lease is held (see <see cref="IsHeld"/>).
+    /// </summary>
+    public async Task StopLoggingAsync()
+    {
+        await this.CancelResumeAsync();
+        this.paused = false;
+        if (this.logging is { IsRunning: true } running)
+        {
+            await running.StopAsync();
+        }
     }
 
     /// <summary>Start the resume in the background (the lease is being disposed): return at once, retrying as it goes.</summary>

@@ -772,6 +772,14 @@ public partial class LogViewModel : ObservableObject
         }
     }
 
+    /// <summary>How many times, and how far apart, the page asks the PCM for its operating system after a write (it restarts).</summary>
+    public int RebuildAttempts { get; set; } = 7;
+
+    public TimeSpan RebuildRetryDelay { get; set; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>The question put to the PCM after a write: its operating system, or null for no answer. The tests stand in for the PCM here.</summary>
+    internal Func<Task<uint?>>? AskForOperatingSystemAfterWrite { get; set; }
+
     private void OnPcmMayHaveChanged(bool wasLogging)
     {
         // A write's lease has been handed back: the loop was stopped for it and the operating system may have changed.
@@ -794,17 +802,38 @@ public partial class LogViewModel : ObservableObject
 
         try
         {
-            using (IDisposable lease = await this.busLease.AcquireAsync("rebuild logging", mayChangePcm: false))
+            // A write ends by restarting the PCM, which takes about ten seconds to answer again. Ask, and keep asking for a
+            // while - the way the old suite's logger did - instead of giving up on the first silence. Each attempt takes the
+            // bus for itself only, so the waiting in between never holds other pages up.
+            uint? answered = null;
+            for (int attempt = 0; attempt < this.RebuildAttempts && answered == null; attempt++)
             {
-                uint? osid = await this.IdentifyPcmAsync();
-                if (osid == null)
+                if (attempt > 0)
                 {
-                    this.Status = "The PCM did not answer after the write; press Identify on the Log page to rebuild.";
-                    return;
+                    this.Status = "Waiting for the PCM to restart after the write...";
+                    await Task.Delay(this.RebuildRetryDelay);
+                    if (!this.connection.IsConnected)
+                    {
+                        return;    // the interface was closed meanwhile: nothing to rebuild on
+                    }
                 }
 
-                bool operatingSystemChanged = osid.Value != this.osid;
-                this.osid = osid.Value;
+                using (IDisposable identifyLease = await this.busLease.AcquireAsync("identify the PCM", mayChangePcm: false))
+                {
+                    answered = await (this.AskForOperatingSystemAfterWrite?.Invoke() ?? this.IdentifyPcmAsync());
+                }
+            }
+
+            if (answered == null)
+            {
+                this.Status = "The PCM did not answer after the write; press Identify on the Log page to rebuild.";
+                return;
+            }
+
+            using (IDisposable lease = await this.busLease.AcquireAsync("rebuild logging", mayChangePcm: false))
+            {
+                bool operatingSystemChanged = answered.Value != this.osid;
+                this.osid = answered.Value;
                 this.OsidText = "Operating system " + this.osid;
 
                 List<Parameter> supported = this.database!.ListParametersBySupportedOs(this.osid).OrderBy(p => p.Name).ToList();

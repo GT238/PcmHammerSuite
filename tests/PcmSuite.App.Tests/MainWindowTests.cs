@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless;
+using PcmHacking;
 using PcmSuite.App;
 using PcmSuite.App.Services;
 using PcmSuite.Tuning.Core.Models;
@@ -157,5 +158,69 @@ public class MainWindowTests : IDisposable
         Assert.Equal("Shell tune", shown.TuneProject);    // the engine followed the open project
         Assert.Equal(Path.GetFileName(shown.BinPath), shown.BinName);
         Assert.Contains("Searching", shown.XdfName);
+    }
+
+    private static DeviceSelection MockSelection() => new DeviceSelection(
+        DeviceConfiguration.Constants.DeviceCategorySerial, string.Empty, MockPort.PortName, MockDevice.DeviceType);
+
+    [Fact]
+    public void ClosingTheWindow_WhileAWriteHoldsTheBus_KeepsItOpen_AndTheInterfaceOpen()
+    {
+        _ = HeadlessUi.Session;
+        AppLog log = new AppLog();
+        ConnectionService connection = new ConnectionService(log);
+        BusLease busLease = new BusLease(log);
+        Assert.True(connection.ConnectAsync(MockSelection()).GetAwaiter().GetResult());
+
+        (bool StillOpen, bool Connected, bool Held, int Dialogs) shown = HeadlessUi.Session.Dispatch(
+            () =>
+            {
+                MainWindow window = new MainWindow(log, connection, busLease, new ProjectService());
+                window.Show();
+
+                IDisposable write = busLease.AcquireAsync("write", mayChangePcm: true).GetAwaiter().GetResult();
+                window.Close();    // someone clicks the close button in the middle of the write
+
+                (bool, bool, bool, int) result = (window.IsVisible, connection.IsConnected, busLease.IsHeld, window.OwnedWindows.Count);
+
+                // Tidy up: the "an operation is running" message, then the write ends and the window can close for real.
+                foreach (Window dialog in window.OwnedWindows.ToList())
+                {
+                    dialog.Close();
+                }
+
+                write.Dispose();
+                return result;
+            },
+            CancellationToken.None).GetAwaiter().GetResult();
+
+        Assert.True(shown.StillOpen, "the window must not close during a write");
+        Assert.True(shown.Connected, "the interface must stay open under a write");
+        Assert.True(shown.Held);
+        Assert.Equal(1, shown.Dialogs);    // and it says why
+    }
+
+    [Fact]
+    public void ClosingTheWindow_WhenNothingIsRunning_StopsLoggingAndClosesTheInterface()
+    {
+        _ = HeadlessUi.Session;
+        AppLog log = new AppLog();
+        ConnectionService connection = new ConnectionService(log);
+        Assert.True(connection.ConnectAsync(MockSelection()).GetAwaiter().GetResult());
+
+        bool stillVisible = HeadlessUi.Session.Dispatch(
+            () =>
+            {
+                MainWindow window = new MainWindow(log, connection, new BusLease(log), new ProjectService());
+                window.Show();
+                window.Close();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();    // the close the handler asked for, once it has finished
+                return window.IsVisible;
+            },
+            CancellationToken.None).GetAwaiter().GetResult();
+
+        // Nothing was left open behind the program, and the window really did close (not stuck half-closed).
+        Assert.False(connection.IsConnected);
+        Assert.False(stillVisible);
     }
 }

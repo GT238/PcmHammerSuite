@@ -40,6 +40,10 @@ jobs:
       - name: Test the suite
         run: dotnet test tests/PcmSuite.Desktop.Tests --configuration Release --verbosity normal -p:PcmHammerKernels=false
 
+      # The new interface's tests (mock interfaces and Avalonia headless; no hardware). Windows only: its device code is Windows-oriented.
+      - name: Test the new interface
+        run: dotnet test tests/PcmSuite.App.Tests --configuration Release --verbosity normal -p:PcmHammerKernels=false
+
   # Linux builds the app and the tests directly. PcmSuite.sln also lists PCM Hammer's own projects, which target Android too
   # and would need the Android SDK.
   linux:

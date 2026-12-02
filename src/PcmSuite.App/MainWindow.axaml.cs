@@ -108,25 +108,75 @@ public partial class MainWindow : Window
         this.UpdateStatusLine();
     }
 
-    /// <summary>Closing with unsaved tuning edits asks first; the flag stops the confirm loop when closing for real.</summary>
+    /// <summary>The close handler has finished its work (asked, stopped logging, closed the interface); the flag stops it running again.</summary>
     private bool closeConfirmed;
 
+    // Closing while the handler is still working (a second click on the close button) is ignored, not run twice.
+    private bool closing;
+
+    /// <summary>
+    /// Closing the window. Never while a read, write or verify is using the interface: ending the program in the middle of a
+    /// flash can leave the PCM unusable, so the window stays open and says why. Otherwise: ask about unsaved tuning edits,
+    /// then stop logging (its recording closes) and close the interface, and only then close.
+    /// </summary>
     private async void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
-        if (this.closeConfirmed || !this.tune.IsDirty)
+        if (this.closeConfirmed)
         {
             return;
         }
 
         e.Cancel = true;
-        bool discard = await new QuestionWindow(
-            "Unsaved tuning edits",
-            this.tune.BinName + " has edits that are not saved. Close anyway and lose them?").ShowDialog<bool>(this);
-        if (discard)
+        if (this.closing)
         {
-            this.closeConfirmed = true;
-            this.Close();
+            return;
         }
+
+        this.closing = true;
+        try
+        {
+            if (this.busLease.IsHeld)
+            {
+                await new QuestionWindow(
+                    "An operation is running",
+                    "A read, write or verify is using the interface. Closing now can leave the PCM unusable. Wait for it to finish, " +
+                    "or cancel it on the Read and write page, then close.",
+                    informationOnly: true).ShowDialog<bool>(this);
+                return;
+            }
+
+            if (this.tune.IsDirty &&
+                !await new QuestionWindow(
+                    "Unsaved tuning edits",
+                    this.tune.BinName + " has edits that are not saved. Close anyway and lose them?").ShowDialog<bool>(this))
+            {
+                return;
+            }
+
+            // The dialogs above give an operation time to start: check again before touching the interface.
+            if (this.busLease.IsHeld)
+            {
+                return;
+            }
+
+            await this.ShutDownInterfaceAsync();
+            this.closeConfirmed = true;
+
+            // Asked for once this handler has returned: closing a window from inside its own Closing event is not reliable
+            // when the handler had nothing to wait for and so finished at once.
+            Dispatcher.UIThread.Post(this.Close);
+        }
+        finally
+        {
+            this.closing = false;
+        }
+    }
+
+    /// <summary>Stop logging (the recording closes with it) and close the interface, so nothing is left open when the program ends.</summary>
+    internal async Task ShutDownInterfaceAsync()
+    {
+        await this.busLease.StopLoggingAsync();
+        this.connection.Disconnect();
     }
 
     /// <summary>The engine assembly a type comes from, to show the app is built on it.</summary>

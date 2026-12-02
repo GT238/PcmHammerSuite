@@ -168,4 +168,35 @@ public class BusLeaseTests
         Assert.Same(Task.CompletedTask, lease.Resuming);
         Assert.DoesNotContain(log.Entries, e => e.Message.Contains("Waiting for the PCM to answer"));
     }
+
+    [Fact]
+    public async Task IsHeld_IsTrueExactlyWhileALeaseIsHeld()
+    {
+        BusLease lease = new BusLease(new AppLog());
+        Assert.False(lease.IsHeld);
+
+        IDisposable held = await lease.AcquireAsync("write", mayChangePcm: true);
+        Assert.True(lease.IsHeld);    // Disconnect and closing the window refuse while this is true
+
+        held.Dispose();
+        Assert.False(lease.IsHeld);
+    }
+
+    [Fact]
+    public async Task StopLogging_StopsTheRunningLoop_AndForgetsWhatWasPaused()
+    {
+        (AppLog log, Vehicle vehicle) = await BuildVehicle();
+        LoggingController controller = new LoggingController(vehicle, osid: 12221588, log);
+        IReadOnlyList<LogColumn> columns = Columns();
+        BusLease lease = new BusLease(log) { Attempts = 2, RetryDelay = TimeSpan.FromMilliseconds(1) };
+        lease.SetLogging(controller, columns);
+
+        controller.Start(columns);
+        Assert.True(controller.IsRunning);
+
+        await lease.StopLoggingAsync();    // what Disconnect and closing the window do first
+
+        Assert.False(controller.IsRunning);
+        Assert.False(lease.IsPaused);
+    }
 }

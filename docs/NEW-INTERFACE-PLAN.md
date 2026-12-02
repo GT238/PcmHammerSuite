@@ -51,7 +51,7 @@ New code for the app goes under `src/PcmSuite.App`, one folder per page (`Pages/
    (PCM Hammer's own apps must behave exactly as before). Never push to the upstream `PcmHammer/PcmHammer` repository.
 5. **One connection, one talker.** There is one `Device` for the whole app (section 4). Only one thing talks to the PCM at a time:
    logging pauses (and its recording closes) while a read, write or verify runs, and resumes by itself afterwards. This already works in
-   the current suite (`src/PcmSuite.Desktop/LoggerPause.cs`, `SuiteConnection.cs`); follow the same behaviour.
+   the current suite (`src/PcmSuite.Desktop/LoggerPause.cs`, `SuiteConnection.cs`); follow the same behaviour. **Nothing may close, dispose or re-initialize the interface, or end the program, while a lease is held** (`BusLease.IsHeld`): ending a flash half way can brick the PCM. Disconnect and closing the window refuse with a message, and stop logging first when they do go ahead (`BusLease.StopLoggingAsync`). After a write the PCM restarts for about ten seconds: anything that asks it something next must keep asking for a while, not give up on the first silence.
 6. **Kernels and licence.** PCM Hammer's kernels may only be redistributed in official PCM Hammer releases. Local Windows builds build
    them in; CI and any release must pass `-p:PcmHammerKernels=false`. Do not change that.
 7. **Never brick a PCM.** Writing goes through PCM Hammer's `WriteManager` and its checks only; never skip `FileValidator`, the OS ID

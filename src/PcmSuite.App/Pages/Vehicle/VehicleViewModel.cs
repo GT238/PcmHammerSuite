@@ -440,11 +440,20 @@ public partial class VehicleViewModel : ObservableObject
             return;
         }
 
+        // The interface is not this page's to close while a read, write or verify is using it: disposing it mid-write can
+        // leave the PCM unusable. (Busy is only this page's own flag; the lease is the app-wide one.)
+        if (this.busLease.IsHeld)
+        {
+            this.Status = "A read, write or verify is using the interface. Wait for it to finish, or cancel it on the Read and write page, before disconnecting.";
+            return;
+        }
+
         this.Busy = true;
         try
         {
-            // A resume still running from an earlier read or verify must not restart logging on a closing interface.
-            await this.busLease.ForgetAsync();
+            // Logging stops cleanly first (its recording closes), and a resume still running from an earlier read or verify
+            // must not restart logging on a closing interface.
+            await this.busLease.StopLoggingAsync();
             this.connection.Disconnect();
             this.ClearIdentity();
             this.VehicleDetailsExpanded = false;    // what it said is gone; the section keeps out of the way

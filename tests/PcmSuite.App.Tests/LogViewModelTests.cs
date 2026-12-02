@@ -332,4 +332,97 @@ public class LogViewModelTests : IDisposable
         Assert.True(viewModel.ChartedSeries.Single(one => one.ParameterId == id).Visible);
         Assert.Contains(viewModel.VisibleSeries, one => one.ParameterId == id);
     }
+
+    // ── After a write the PCM restarts: the page waits for it, and does not give up on the first silence ──
+
+    private static async Task<(ConnectionService Connection, BusLease Lease, LogViewModel ViewModel)> PreparedWithLease()
+    {
+        AppLog log = new AppLog();
+        ConnectionService connection = new ConnectionService(log);
+        Assert.True(await connection.ConnectAsync(MockSelection()));
+        ProjectService projects = new ProjectService();
+        projects.Open(projects.Create(new ProjectInfo { Name = "Commodore VT" }));
+
+        BusLease lease = new BusLease(log);
+        LogViewModel viewModel = new LogViewModel(log, connection, lease, projects)
+        {
+            RebuildRetryDelay = TimeSpan.FromMilliseconds(20),
+        };
+        for (int attempt = 0; attempt < 100 && viewModel.Busy; attempt++)
+        {
+            await Task.Delay(50);
+        }
+
+        if (!viewModel.IsPrepared)
+        {
+            await viewModel.PrepareCommand.ExecuteAsync(null);
+        }
+
+        Assert.True(viewModel.IsPrepared, viewModel.Status);
+        return (connection, lease, viewModel);
+    }
+
+    private static async Task<bool> Eventually(Func<bool> condition)
+    {
+        for (int attempt = 0; attempt < 200 && !condition(); attempt++)
+        {
+            await Task.Delay(25);
+        }
+
+        return condition();
+    }
+
+    [Fact]
+    public async Task AfterAWrite_ThePageKeepsAsking_WhileThePcmRestarts_ThenRebuilds()
+    {
+        (ConnectionService connection, BusLease lease, LogViewModel viewModel) = await PreparedWithLease();
+        int asked = 0;
+        viewModel.AskForOperatingSystemAfterWrite = () =>
+        {
+            asked++;
+            return Task.FromResult<uint?>(asked < 3 ? null : 12212156u);    // silent twice, then the restarted PCM answers
+        };
+
+        (await lease.AcquireAsync("write", mayChangePcm: true)).Dispose();    // the write ends
+
+        Assert.True(await Eventually(() => viewModel.OsidText.Contains("12212156")), viewModel.Status);
+        Assert.Equal(3, asked);
+        Assert.Contains("Rebuilt the parameter list after the write", viewModel.Status);
+    }
+
+    [Fact]
+    public async Task AfterAWrite_ThePageGivesUp_WithAMessage_WhenThePcmNeverAnswers()
+    {
+        (ConnectionService connection, BusLease lease, LogViewModel viewModel) = await PreparedWithLease();
+        viewModel.RebuildAttempts = 3;
+        int asked = 0;
+        viewModel.AskForOperatingSystemAfterWrite = () =>
+        {
+            asked++;
+            return Task.FromResult<uint?>(null);
+        };
+
+        (await lease.AcquireAsync("write", mayChangePcm: true)).Dispose();
+
+        Assert.True(await Eventually(() => viewModel.Status.Contains("did not answer after the write")), viewModel.Status);
+        Assert.Equal(3, asked);    // asked, waited, asked, waited, asked: then it stopped
+    }
+
+    [Fact]
+    public async Task AfterAWrite_ThePageStopsAsking_IfTheInterfaceIsClosedMeanwhile()
+    {
+        (ConnectionService connection, BusLease lease, LogViewModel viewModel) = await PreparedWithLease();
+        int asked = 0;
+        viewModel.AskForOperatingSystemAfterWrite = () =>
+        {
+            asked++;
+            connection.Disconnect();    // the person disconnects while the page is waiting
+            return Task.FromResult<uint?>(null);
+        };
+
+        (await lease.AcquireAsync("write", mayChangePcm: true)).Dispose();
+
+        await Task.Delay(400);    // many retry delays: it must not have asked again on a closed interface
+        Assert.Equal(1, asked);
+    }
 }

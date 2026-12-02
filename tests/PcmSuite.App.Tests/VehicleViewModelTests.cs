@@ -144,6 +144,50 @@ public class VehicleViewModelTests : IDisposable
         Assert.True(viewModel.IsConnected);    // the connection survived the re-initialize
     }
 
+    [Fact]
+    public async Task Disconnect_IsRefused_WhileAReadWriteOrVerifyHoldsTheBus()
+    {
+        AppLog log = new AppLog();
+        ConnectionService connection = new ConnectionService(log);
+        BusLease lease = QuickLease(log);
+        VehicleViewModel viewModel = this.MakeViewModel(log, connection, lease);
+        await viewModel.ChooseInterfaceCommand.ExecuteAsync(null);
+        Assert.True(viewModel.IsConnected);
+
+        // A write is running: it holds the lease. Closing the interface under it can leave the PCM unusable.
+        IDisposable write = await lease.AcquireAsync("write", mayChangePcm: true);
+        await viewModel.DisconnectCommand.ExecuteAsync(null);
+
+        Assert.True(connection.IsConnected);    // still open
+        Assert.True(viewModel.IsConnected);
+        Assert.Contains("A read, write or verify is using the interface", viewModel.Status);
+
+        write.Dispose();    // the write is over: Disconnect works again
+        await viewModel.DisconnectCommand.ExecuteAsync(null);
+        Assert.False(connection.IsConnected);
+    }
+
+    [Fact]
+    public async Task Disconnect_StopsLoggingFirst_SoTheRecordingClosesCleanly()
+    {
+        AppLog log = new AppLog();
+        ConnectionService connection = new ConnectionService(log);
+        BusLease lease = QuickLease(log);
+        VehicleViewModel viewModel = this.MakeViewModel(log, connection, lease);
+        await viewModel.ChooseInterfaceCommand.ExecuteAsync(null);
+
+        LoggingController controller = new LoggingController(connection.Vehicle!, osid: 12221588, log);
+        IReadOnlyList<LogColumn> columns = LoggingColumns();
+        lease.SetLogging(controller, columns);
+        controller.Start(columns);
+        Assert.True(controller.IsRunning);
+
+        await viewModel.DisconnectCommand.ExecuteAsync(null);
+
+        Assert.False(controller.IsRunning);    // stopped by Disconnect, not left to die with the interface
+        Assert.False(connection.IsConnected);
+    }
+
     // Four PID columns: enough DPID groups to reach the PCM, which keeps the loop running long enough to pause.
     private static IReadOnlyList<LogColumn> LoggingColumns()
     {
