@@ -3,14 +3,13 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-using PcmSuite.App.Pages.ReadWrite;
 
 namespace PcmSuite.App.Pages.Log;
 
 /// <summary>
 /// The Log page's view: the decisions live in <see cref="LogViewModel"/> (which outlives the page, so logging keeps
-/// running when another page is showing). This supplies the things only a view can - marshal to the UI thread, show the
-/// yes/no dialog - and wires the strip chart to the view model's charted series, repainting it when points arrive.
+/// running when another page is showing). This supplies the UI-thread marshaller the logging loop's rows need, wires the
+/// strip chart to the view model's charted series, and repaints it when points arrive.
 /// </summary>
 public partial class LogPage : UserControl
 {
@@ -57,19 +56,6 @@ public partial class LogPage : UserControl
         // Rows arrive from the logging loop's background thread: the values must change on the UI thread, or the
         // bindings and the chart are touched from the wrong thread (and the loop dies on its first row).
         viewModel.UiInvoke = action => Dispatcher.UIThread.InvokeAsync(action).GetTask();
-
-        // Clearing trouble codes asks first; the page is the only place that can show a window.
-        viewModel.PromptYesNo = async (title, message) =>
-        {
-            Window? window = TopLevel.GetTopLevel(this) as Window;
-            if (window == null)
-            {
-                return false;
-            }
-
-            QuestionWindow question = new QuestionWindow(title, message);
-            return await question.ShowDialog<bool>(window);
-        };
 
         if (this.wiredModel == viewModel)
         {

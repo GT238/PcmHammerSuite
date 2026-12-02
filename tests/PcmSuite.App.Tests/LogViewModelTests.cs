@@ -44,7 +44,7 @@ public class LogViewModelTests : IDisposable
         return (log, new ConnectionService(log), new BusLease(log), new ProjectService());
     }
 
-    private static async Task<(AppLog Log, LogViewModel ViewModel)> ConnectedAndPrepared(ProjectService? projects = null)
+    internal static async Task<(AppLog Log, LogViewModel ViewModel)> ConnectedAndPrepared(ProjectService? projects = null)
     {
         AppLog log = new AppLog();
         ConnectionService connection = new ConnectionService(log);
@@ -227,21 +227,6 @@ public class LogViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task ReadTroubleCodes_WithTheLogIdle_ReportsWhatItFound()
-    {
-        (AppLog _, LogViewModel viewModel) = await LogViewModelTests.ConnectedAndPrepared();
-
-        await viewModel.ReadTroubleCodesCommand.ExecuteAsync(null);
-
-        // The mock has no real codes to report; what matters is that the read completes, says what it found, and
-        // leaves the page idle.
-        Assert.False(viewModel.Busy);
-        Assert.Contains("trouble code", viewModel.TroubleCodeStatus);
-        Assert.True(viewModel.TroubleCodeStatus.StartsWith("No trouble codes.") ||
-                    char.IsDigit(viewModel.TroubleCodeStatus[0]));
-    }
-
-    [Fact]
     public async Task ApplyProfile_TicksTheProfiledRows()
     {
         (AppLog _, LogViewModel viewModel) = await LogViewModelTests.ConnectedAndPrepared();
@@ -282,6 +267,7 @@ public class LogViewModelTests : IDisposable
         Assert.Equal(8, viewModel.ParameterRows.Count(row => row.Enabled));
         Assert.Equal(8, viewModel.LiveRows.Count);    // the Live values pane follows the ticked set
         Assert.Equal(8, viewModel.ChartedSeries.Count);    // every ticked parameter is traced (the profiles' zoom flag is not a chart filter)
+        Assert.Equal(8, viewModel.VisibleSeries.Count);    // and the legend lists the drawn traces, five per column
         Assert.Contains(viewModel.ChartedSeries, one => one.Name == "Engine Speed");
         Assert.Contains(columns, column => column.Parameter.Id == "EngineSpeed");
         Assert.Contains(columns, column => column.Parameter.Id == "ShortTermFTLeftBank");
@@ -324,6 +310,7 @@ public class LogViewModelTests : IDisposable
         // The chart's menu calls this when a trace is hidden.
         viewModel.SetTraceVisible(id, false);
         Assert.False(first.Visible);
+        Assert.DoesNotContain(first, viewModel.VisibleSeries);    // the legend lists only the drawn traces
 
         // It is still ticked, still in the live values, and still in the columns sent to the logger: only the drawing changed.
         Assert.True(viewModel.ParameterRows.Single(row => row.Id == id).Enabled);
@@ -335,6 +322,7 @@ public class LogViewModelTests : IDisposable
         other.Enabled = !other.Enabled;
 
         Assert.False(viewModel.ChartedSeries.Single(one => one.ParameterId == id).Visible);
+        Assert.DoesNotContain(viewModel.VisibleSeries, one => one.ParameterId == id);
         Assert.All(
             viewModel.ChartedSeries.Where(one => one.ParameterId != id),
             one => Assert.True(one.Visible));
@@ -342,5 +330,6 @@ public class LogViewModelTests : IDisposable
         // And the menu can show it again.
         viewModel.SetTraceVisible(id, true);
         Assert.True(viewModel.ChartedSeries.Single(one => one.ParameterId == id).Visible);
+        Assert.Contains(viewModel.VisibleSeries, one => one.ParameterId == id);
     }
 }

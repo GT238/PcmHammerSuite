@@ -24,7 +24,6 @@ public partial class LogViewModel : ObservableObject
     private LoggingController? controller;
     private uint osid;
     private ParameterDatabase? database;
-    private DiagnosticCodeDefinitions? codeDefinitions;
     private bool stoppingLocally;
     private bool suppressReconfigure;                 // true while a profile is being applied in bulk
     private int unsupportedCount;                     // parameters this PCM refused in the open session
@@ -44,8 +43,6 @@ public partial class LogViewModel : ObservableObject
         this.busLease = busLease;
         this.projects = projects;
 
-        this.PromptYesNo = (title, message) => Task.FromResult(false);
-
         this.connection.Changed += this.OnConnectionChanged;
         this.busLease.PcmMayHaveChanged += this.OnPcmMayHaveChanged;
 
@@ -53,11 +50,14 @@ public partial class LogViewModel : ObservableObject
         this.OnConnectionChanged();
     }
 
-    /// <summary>Asks the person a yes/no question (used before clearing trouble codes). The page sets the dialog.</summary>
-    public Func<string, string, Task<bool>> PromptYesNo { get; set; }
-
     /// <summary>Runs an action on the UI thread; the page sets the Avalonia dispatcher, the tests leave it inline.</summary>
     public Func<Action, Task> UiInvoke { get; set; } = action => { action(); return Task.CompletedTask; };
+
+    /// <summary>
+    /// The logging loop while one is running, so another page can borrow the bus for a short exchange (trouble codes)
+    /// without stopping the session or its recording. Null when nothing is logging.
+    /// </summary>
+    internal LoggingController? RunningController => this.controller is { IsRunning: true } ? this.controller : null;
 
     // ── State ─────────────────────────────────────────────────────
 
@@ -172,6 +172,12 @@ public partial class LogViewModel : ObservableObject
     [ObservableProperty]
     public partial IReadOnlyList<ChartSeries> ChartedSeries { get; set; } = Array.Empty<ChartSeries>();
 
+    /// <summary>The traces the legend lists: the charted series that are currently shown.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<ChartSeries> VisibleSeries { get; } = new();
+
+    [ObservableProperty]
+    public partial bool HasVisibleSeries { get; set; }
+
     private Dictionary<string, ChartSeries> seriesByParameterId = new Dictionary<string, ChartSeries>();
 
     // Traces the person has hidden from the chart. Only the drawing is affected: a hidden trace stays ticked, is still
@@ -204,6 +210,22 @@ public partial class LogViewModel : ObservableObject
         }
 
         this.ChartedSeries = series;
+        this.RefreshVisibleSeries();
+    }
+
+    /// <summary>Rebuild the legend from the traces currently shown.</summary>
+    private void RefreshVisibleSeries()
+    {
+        this.VisibleSeries.Clear();
+        foreach (ChartSeries one in this.ChartedSeries)
+        {
+            if (one.Visible)
+            {
+                this.VisibleSeries.Add(one);
+            }
+        }
+
+        this.HasVisibleSeries = this.VisibleSeries.Count > 0;
     }
 
     /// <summary>
@@ -229,6 +251,7 @@ public partial class LogViewModel : ObservableObject
             }
         }
 
+        this.RefreshVisibleSeries();
         this.ChartUpdated?.Invoke();
     }
 
@@ -250,16 +273,6 @@ public partial class LogViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string SaveProfileName { get; set; } = string.Empty;
-
-    // ── Trouble codes ─────────────────────────────────────────────
-
-    public System.Collections.ObjectModel.ObservableCollection<string> TroubleCodes { get; } = new();
-
-    [ObservableProperty]
-    public partial string TroubleCodeStatus { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial bool CanClearCodes { get; set; }
 
     // ── Identify the PCM and load its parameters ──────────────────
 
@@ -833,109 +846,6 @@ public partial class LogViewModel : ObservableObject
         {
             this.Status = "Rebuilding after the write failed: " + exception.Message;
             this.log.AddDebugMessage(exception.ToString());
-        }
-    }
-
-    // ── Trouble codes ─────────────────────────────────────────────
-
-    [RelayCommand]
-    private async Task ReadTroubleCodesAsync()
-    {
-        if (!this.connection.IsConnected || this.Busy)
-        {
-            return;
-        }
-
-        this.Busy = true;
-        bool borrowed = false;
-        try
-        {
-            // Reading codes must not fight a running logging loop: borrow the bus from it (the session and any
-            // recording stay open) rather than stopping logging.
-            if (this.controller is { } logging && logging.IsRunning)
-            {
-                borrowed = await logging.BorrowBusAsync(TimeSpan.FromSeconds(5));
-                if (!borrowed)
-                {
-                    this.Status = "The logging loop did not yield the bus in time; try again in a moment.";
-                    return;
-                }
-            }
-
-            this.codeDefinitions ??= DiagnosticCodeDefinitions.Load(AppContext.BaseDirectory, this.log);
-            IReadOnlyList<DiagnosticCode> codes =
-                await this.connection.Vehicle!.ReadTroubleCodes(this.codeDefinitions, CancellationToken.None);
-
-            this.TroubleCodes.Clear();
-            foreach (DiagnosticCode code in codes)
-            {
-                string description = code.Description == null ? "" : " - " + code.Description;
-                this.TroubleCodes.Add(code.Name + " (" + code.Kind + ")" + description);
-            }
-
-            this.TroubleCodeStatus = codes.Count == 0 ? "No trouble codes." : codes.Count + " trouble codes.";
-            this.CanClearCodes = codes.Count > 0;
-            this.Status = this.TroubleCodeStatus;
-        }
-        catch (Exception exception)
-        {
-            this.Status = "Reading trouble codes failed: " + exception.Message;
-            this.log.AddDebugMessage(exception.ToString());
-        }
-        finally
-        {
-            if (borrowed)
-            {
-                this.controller?.ReturnBus();
-            }
-
-            this.Busy = false;
-        }
-    }
-
-    [RelayCommand]
-    private async Task ClearTroubleCodesAsync()
-    {
-        if (!this.connection.IsConnected || this.Busy || !this.CanClearCodes)
-        {
-            return;
-        }
-
-        if (!await this.PromptYesNo("Clear trouble codes?", "This erases the stored codes from the PCM, including any nobody has written down yet."))
-        {
-            return;
-        }
-
-        this.Busy = true;
-        bool borrowed = false;
-        try
-        {
-            if (this.controller is { } logging && logging.IsRunning)
-            {
-                borrowed = await logging.BorrowBusAsync(TimeSpan.FromSeconds(5));
-                if (!borrowed)
-                {
-                    this.Status = "The logging loop did not yield the bus in time; try again in a moment.";
-                    return;
-                }
-            }
-
-            bool cleared = await this.connection.Vehicle!.ClearTroubleCodes(CancellationToken.None);
-            this.Status = cleared ? "Trouble codes cleared." : "The PCM would not clear the codes.";
-        }
-        catch (Exception exception)
-        {
-            this.Status = "Clearing trouble codes failed: " + exception.Message;
-            this.log.AddDebugMessage(exception.ToString());
-        }
-        finally
-        {
-            if (borrowed)
-            {
-                this.controller?.ReturnBus();
-            }
-
-            this.Busy = false;
         }
     }
 

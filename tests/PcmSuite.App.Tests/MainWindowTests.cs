@@ -48,7 +48,7 @@ public class MainWindowTests : IDisposable
 
                 navigation.SelectedIndex = 1;    // Read and write
                 string away = window.Page.Content?.GetType().Name ?? "(nothing)";
-                navigation.SelectedIndex = 2;    // Log (still a placeholder)
+                navigation.SelectedIndex = 2;    // Log
                 string other = window.Page.Content?.GetType().Name ?? "(nothing)";
                 navigation.SelectedIndex = 0;    // Vehicle again
                 string back = window.Page.Content?.GetType().Name ?? "(nothing)";
@@ -62,5 +62,25 @@ public class MainWindowTests : IDisposable
         Assert.Equal("ReadWritePage", shown.Away);    // the real Read and write page (section 5.2)
         Assert.Equal("LogPage", shown.Other);         // the real Log page (section 5.3)
         Assert.Equal("VehiclePage", shown.Back);
+    }
+
+    [Fact]
+    public void TheTroubleCodesPage_IsItsOwnPageInTheMenu()
+    {
+        _ = HeadlessUi.Session;
+
+        string shown = HeadlessUi.Session.Dispatch(
+            () =>
+            {
+                MainWindow window = new MainWindow();
+                window.Show();
+                window.Navigation.SelectedIndex = 3;    // Trouble codes
+                string name = window.Page.Content?.GetType().Name ?? "(nothing)";
+                window.Close();
+                return name;
+            },
+            CancellationToken.None).GetAwaiter().GetResult();
+
+        Assert.Equal("TroubleCodesPage", shown);
     }
 }

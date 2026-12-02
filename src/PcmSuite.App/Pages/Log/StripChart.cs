@@ -10,12 +10,12 @@ using Avalonia.Media;
 namespace PcmSuite.App.Pages.Log;
 
 /// <summary>
-/// A minimal strip chart: each logged parameter drawn as a polyline over a sliding time window, with a legend of names and
-/// current values. Each trace is scaled to its own range over the window, so a coolant temperature and an engine speed can
-/// share one chart without flattening each other. Deliberately hand-drawn (a custom control drawing into the render pass)
-/// rather than a charting package, so the app carries no new dependency; it is a scope trace, not an analysis tool.
-/// Clicking the chart lists the traces with a tick beside the shown ones, so one can be hidden from the drawing without
-/// stopping it being logged.
+/// A minimal strip chart: each logged parameter drawn as a polyline over a sliding time window. Each trace is scaled to
+/// its own range over the window, so a coolant temperature and an engine speed can share one chart without flattening
+/// each other. The legend is a separate list above the chart (see LogPage.axaml), so the plot keeps its whole height.
+/// Deliberately hand-drawn (a custom control drawing into the render pass) rather than a charting package, so the app
+/// carries no new dependency; it is a scope trace, not an analysis tool. Clicking the chart lists the traces with a tick
+/// beside the shown ones, so one can be hidden from the drawing without stopping it being logged.
 /// </summary>
 public class StripChart : Control
 {
@@ -23,10 +23,8 @@ public class StripChart : Control
     private static readonly Brush GridBrush = new SolidColorBrush(Color.FromArgb(0x50, 0x80, 0x80, 0x80));
     private static readonly Brush TextBrush = new SolidColorBrush(Color.FromRgb(0xC0, 0xC8, 0xD0));
     private static readonly Brush HintBrush = new SolidColorBrush(Color.FromRgb(0x80, 0x8A, 0x96));
-    private static readonly Brush LegendBackgroundBrush = new SolidColorBrush(Color.FromArgb(0xB0, 0x1B, 0x1E, 0x24));
     private const double LeftMargin = 12;
     private const double BottomMargin = 16;
-    private const double LegendLineHeight = 14;
 
     /// <summary>The series to draw. Replaced wholesale when the logged parameters change.</summary>
     public IReadOnlyList<ChartSeries>? Series { get; set; }
@@ -128,34 +126,6 @@ public class StripChart : Control
             context.DrawGeometry(null, new Pen(MakeBrush(one.Colour), 1.4), geometry);
         }
 
-        // Legend: a colour swatch, the parameter's name and its current value.
-        int fit = Math.Max(1, (int)(plotHeight / LegendLineHeight));
-        int shown = Math.Min(drawn.Count, fit);
-        double legendWidth = 0;
-        for (int index = 0; index < shown; index++)
-        {
-            legendWidth = Math.Max(legendWidth, MakeText(LegendText(drawn[index])).Width + 22);
-        }
-
-        double legendHeight = shown * LegendLineHeight + (drawn.Count > shown ? LegendLineHeight : 0) + 8;
-        context.FillRectangle(
-            LegendBackgroundBrush,
-            new Rect(plotLeft + 4, plotTop + 4, Math.Min(legendWidth + 8, plotWidth - 8), legendHeight));
-
-        for (int index = 0; index < shown; index++)
-        {
-            ChartSeries one = drawn[index];
-            double y = plotTop + 8 + index * LegendLineHeight;
-            context.FillRectangle(MakeBrush(one.Colour), new Rect(plotLeft + 8, y + 4, 8, 8));
-            context.DrawText(MakeText(LegendText(one)), new Point(plotLeft + 20, y));
-        }
-
-        if (drawn.Count > shown)
-        {
-            double y = plotTop + 8 + shown * LegendLineHeight;
-            context.DrawText(MakeText("+" + (drawn.Count - shown) + " more (tick fewer to see every name)"), new Point(plotLeft + 20, y));
-        }
-
         int hidden = series.Count - drawn.Count;
         if (hidden > 0)
         {
@@ -235,13 +205,6 @@ public class StripChart : Control
         }
     }
 
-    /// <summary>"Engine Speed  812" - the trace's name and its newest value.</summary>
-    private static string LegendText(ChartSeries one)
-    {
-        string name = one.Name.Length > 22 ? one.Name.Substring(0, 21) + "\u2026" : one.Name;
-        return name + "  " + one.Latest.ToString("0.##", CultureInfo.CurrentCulture);
-    }
-
     private static void DrawHint(DrawingContext context, string text, double left, double top, double height)
     {
         FormattedText hint = MakeText(text, HintBrush);
@@ -257,8 +220,6 @@ public class StripChart : Control
             context.DrawLine(new Pen(GridBrush, 0.5), new Point(left, y), new Point(left + width, y));
         }
     }
-
-    private static FormattedText MakeText(string text) => MakeText(text, TextBrush);
 
     private static FormattedText MakeText(string text, IBrush brush) => new FormattedText(
         text,

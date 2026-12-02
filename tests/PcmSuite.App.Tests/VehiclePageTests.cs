@@ -12,6 +12,7 @@ namespace PcmSuite.App.Tests;
 /// check the page really shows it (bindings intact, buttons following the connection) rather than trusting the view model
 /// alone.
 /// </summary>
+[Collection("scratch folders")]
 public class VehiclePageTests : IDisposable
 {
     private readonly string? oldData;

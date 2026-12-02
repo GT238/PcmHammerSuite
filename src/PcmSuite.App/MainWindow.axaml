@@ -22,6 +22,7 @@
                     <ListBoxItem Tag="vehicle" Content="Vehicle"/>
                     <ListBoxItem Tag="readwrite" Content="Read and write"/>
                     <ListBoxItem Tag="log" Content="Log"/>
+                    <ListBoxItem Tag="codes" Content="Trouble codes"/>
                     <ListBoxItem Tag="tune" Content="Tune"/>
                     <ListBoxItem Tag="settings" Content="Settings"/>
                 </ListBox>

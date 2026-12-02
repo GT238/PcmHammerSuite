@@ -3,6 +3,7 @@ using Avalonia.Layout;
 using Avalonia.Threading;
 using PcmSuite.App.Pages.Log;
 using PcmSuite.App.Pages.ReadWrite;
+using PcmSuite.App.Pages.TroubleCodes;
 using PcmSuite.App.Pages.Vehicle;
 using PcmSuite.App.Services;
 using PcmSuite.Tuning.Core.Models;
@@ -33,6 +34,7 @@ public partial class MainWindow : Window
     private readonly VehicleViewModel vehicle;
     private readonly ReadWriteViewModel readWrite;
     private readonly LogViewModel logPage;
+    private readonly TroubleCodesViewModel troubleCodes;
 
     // The XAML runtime loader and the designer construct with no arguments; the app itself passes the real services (see
     // App.OnFrameworkInitializationCompleted). Nothing built here is ever shown.
@@ -49,6 +51,7 @@ public partial class MainWindow : Window
         this.vehicle = new VehicleViewModel(log, connection, busLease, projects);
         this.readWrite = new ReadWriteViewModel(log, connection, busLease, projects);
         this.logPage = new LogViewModel(log, connection, busLease, projects);
+        this.troubleCodes = new TroubleCodesViewModel(log, connection, () => this.logPage.RunningController);
 
         this.InitializeComponent();
         this.BuildText.Text = $"Version {BuildInfo.Version} · PCM Hammer {BuildInfo.HammerCommit} · Tuner {BuildInfo.TunerCommit} · " +
@@ -76,6 +79,9 @@ public partial class MainWindow : Window
 
     /// <summary>The Log page (section 5.3 of the plan).</summary>
     private LogPage MakeLogPage() => new LogPage { DataContext = this.logPage };
+
+    /// <summary>The Trouble codes page: read and clear codes without stopping a running log.</summary>
+    private TroubleCodesPage MakeTroubleCodesPage() => new TroubleCodesPage { DataContext = this.troubleCodes };
 
     /// <summary>The status line follows the services wherever the change came from (engines can be off the UI thread).</summary>
     private void OnServicesChanged() => Dispatcher.UIThread.Post(this.UpdateStatusLine);
@@ -110,6 +116,12 @@ public partial class MainWindow : Window
         if (key == "log")
         {
             this.Page.Content = this.MakeLogPage();
+            return;
+        }
+
+        if (key == "codes")
+        {
+            this.Page.Content = this.MakeTroubleCodesPage();
             return;
         }
 
