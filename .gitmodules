@@ -1,7 +1,7 @@
 [submodule "extern/PcmHammer"]
 	path = extern/PcmHammer
 	url = https://github.com/GT238/PcmHammer.git
-	branch = suite-integration
+	branch = suite-integration-v2
 [submodule "extern/PcmTuner"]
 	path = extern/PcmTuner
 	url = https://github.com/GT238/PcmTuner.git
