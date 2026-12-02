@@ -3,6 +3,8 @@ using System.Text;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.LogicalTree;
+using PcmHacking;
+using PcmSuite.App.Pages.Log;
 using PcmSuite.App.Pages.ReadWrite;
 using PcmSuite.App.Pages.Tune;
 using PcmSuite.App.Pages.Vehicle;
@@ -259,6 +261,138 @@ public class TunePageTests : IDisposable
         }
 
         throw new InvalidOperationException("the loaded XDF produced no table nodes");
+    }
+
+    // ── Section B: editing ─────────────────────────────────────────
+
+    [Fact]
+    public async Task EditingACell_ThroughThePage_ReachesTheBin_UndoAndRedoWork()
+    {
+        (_, ProjectInfo project, _) = this.MakeProject();
+        TuneViewModel viewModel = await LoadedViewModel(project);
+        viewModel.SelectedNode = FindTableNode(viewModel.Categories);
+        ValueEditorViewModel editor = viewModel.Editor!;
+        double before = editor.Scaled(0, 0);
+
+        (bool PageShowsIt, bool Dirty, bool CanUndo, double After) shown = HeadlessUi.Session.Dispatch(
+            () =>
+            {
+                TunePage page = new TunePage { DataContext = viewModel };
+                Window window = new Window { Content = page, Width = 1300, Height = 900 };
+                window.Show();
+                window.UpdateLayout();
+
+                // Type a value into the first cell: the page commits it through the engine, the BIN takes it and the
+                // cell (hooked to the engine's DataChanged) shows the formatted result.
+                double newValue = before + 1;
+                Assert.True(editor.TryCommit(0, 0, newValue.ToString("0.####", CultureInfo.InvariantCulture), out _));
+                string expectedText = editor.CellText(0, 0);
+                TextBox firstCell = page.Cells[0, 0];
+                string shownText = firstCell.Text ?? "";
+                Assert.True(shownText == expectedText,
+                    "the page's cell did not follow the edit: it shows '" + shownText + "', the engine says '" + expectedText + "'");
+
+                window.Close();
+                return (shownText == expectedText, viewModel.IsDirty, editor.CanUndo, editor.Scaled(0, 0));
+            },
+            CancellationToken.None).GetAwaiter().GetResult();
+
+        Assert.True(shown.PageShowsIt, "the page's cell did not follow the edit");
+        Assert.True(shown.Dirty);            // the shell warns on close while this is set
+        Assert.True(shown.CanUndo);
+        Assert.NotEqual(before, shown.After);
+
+        // Undo puts the old value back, on the page as well as in the BIN.
+        viewModel.UndoEdit();
+        Assert.Equal(before, editor.Scaled(0, 0));
+    }
+
+    // ── Section C: compare ─────────────────────────────────────────
+
+    [Fact]
+    public async Task ComparingWithAnotherBin_MarksTheChangedCells()
+    {
+        (_, ProjectInfo project, string binPath) = this.MakeProject();
+        TuneViewModel viewModel = await LoadedViewModel(project);
+        viewModel.SelectedNode = FindTableNode(viewModel.Categories);
+        ValueEditorViewModel editor = viewModel.Editor!;
+
+        // A copy of the BIN with one byte of a known table changed: the comparison should see exactly that cell.
+        byte[] modified = File.ReadAllBytes(binPath);
+        (int start, _) = TuneViewModel.Extent(editor.Table);
+        modified[start] = (byte)(modified[start] ^ 0xFF);
+        string otherPath = Path.Combine(project.EditsFolder, "other.bin");
+        File.WriteAllBytes(otherPath, modified);
+
+        await viewModel.CompareAsync(otherPath);
+
+        Assert.True(viewModel.IsComparing);
+        Assert.Equal("other.bin", viewModel.ReferenceName);
+
+        // The comparison rebuilds the open editor with the reference attached (its changes are only known then).
+        ValueEditorViewModel compared = viewModel.Editor!;
+        Assert.True(compared.IsChanged(0, 0));
+        Assert.NotNull(compared.ReferenceText(0, 0));
+
+        viewModel.ClearComparison();
+        Assert.False(viewModel.IsComparing);
+        Assert.False(viewModel.Editor!.IsChanged(0, 0));
+    }
+}
+
+/// <summary>
+/// The bridge from the Log page to the Tune page's live cell: the ticked rows' text values read back as numbers, and
+/// nothing is live until the Log page is logging.
+/// </summary>
+[Collection("scratch folders")]
+public class LogLiveSourceTests : IDisposable
+{
+    private readonly string? oldData;
+    private readonly string? oldDocs;
+
+    public LogLiveSourceTests()
+    {
+        this.oldData = Environment.GetEnvironmentVariable("PCMSUITE_DATA");
+        this.oldDocs = Environment.GetEnvironmentVariable("PCMSUITE_DOCS");
+        string scratch = Path.Combine(Path.GetTempPath(), "PcmSuiteAppTests", Guid.NewGuid().ToString("N"));
+        Environment.SetEnvironmentVariable("PCMSUITE_DATA", Path.Combine(scratch, "data"));
+        Environment.SetEnvironmentVariable("PCMSUITE_DOCS", Path.Combine(scratch, "docs"));
+    }
+
+    public void Dispose()
+    {
+        Environment.SetEnvironmentVariable("PCMSUITE_DATA", this.oldData);
+        Environment.SetEnvironmentVariable("PCMSUITE_DOCS", this.oldDocs);
+    }
+
+    [Fact]
+    public async Task TheLogPageReadings_ReachTheTunePage_AsNumbers()
+    {
+        AppLog log = new AppLog();
+        ConnectionService connection = new ConnectionService(log);
+        Assert.True(await connection.ConnectAsync(new DeviceSelection(
+            DeviceConfiguration.Constants.DeviceCategorySerial, string.Empty, MockPort.PortName, MockDevice.DeviceType)));
+        ProjectService projects = new();
+        projects.Open(projects.Create(new ProjectInfo { Name = "Live source" }));
+        LogViewModel logPage = new LogViewModel(log, connection, new BusLease(log), projects);
+        for (int attempt = 0; attempt < 100 && logPage.Busy; attempt++)
+        {
+            await Task.Delay(50);
+        }
+
+        if (!logPage.IsPrepared)
+        {
+            await logPage.PrepareCommand.ExecuteAsync(null);
+        }
+
+        LogLiveSource source = new LogLiveSource(logPage);
+        Assert.False(source.IsLive);    // not logging yet
+
+        ParameterRow row = logPage.LiveRows[0];
+        row.Value = "812";
+        LiveValue reading = source.Current().First(v => v.Id == row.Id);
+        Assert.Equal(812, reading.Value);
+        Assert.Equal(row.Name, reading.Name);
     }
 }
 

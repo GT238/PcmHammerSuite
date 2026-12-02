@@ -1,0 +1,43 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:core="using:PcmSuite.Tuning.Core.Models"
+        x:Class="PcmSuite.App.Pages.Tune.SwapSegmentsWindow"
+        Title="Swap segments" Width="860" Height="640">
+    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" Margin="16">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <ComboBox x:Name="DonorList" MinWidth="340"/>
+            <Button x:Name="LoadDonor" Content="Load donor" Click="OnLoadDonor"
+                    ToolTip.Tip="Read the donor BIN and list its calibration segments"/>
+        </StackPanel>
+
+        <TextBlock x:Name="Verdict" Grid.Row="1" Margin="0,10,0,0" TextWrapping="Wrap"/>
+
+        <ListBox x:Name="SegmentList" Grid.Row="2" Margin="0,10,0,0" MinHeight="140">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="core:SegmentInfo">
+                    <Grid ColumnDefinitions="26,*,Auto" Margin="2">
+                        <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanSwap}"/>
+                        <StackPanel Grid.Column="1" Spacing="0">
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding Description}" Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Opacity="0.8">
+                            <TextBlock Text="{Binding ByteCount, StringFormat='{}{0:N0} bytes'}"/>
+                            <TextBlock Text="{Binding TargetChecksum, StringFormat='target CVN {0}'}" FontSize="12"/>
+                            <TextBlock Text="{Binding DonorChecksum, StringFormat='donor CVN {0}'}" FontSize="12"/>
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <TextBlock x:Name="Warning" Grid.Row="3" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="#E8A838"/>
+
+        <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8" Margin="0,10,0,0">
+            <Button x:Name="SelectDifferent" Content="Select the segments that differ" Click="OnSelectDifferent"/>
+            <Button x:Name="SelectNone" Content="Select none" Click="OnSelectNone"/>
+            <Button x:Name="Apply" Content="Swap the selected segments" Click="OnApply"/>
+            <Button x:Name="CloseB" Content="Close" Click="OnClose"/>
+        </StackPanel>
+    </Grid>
+</Window>

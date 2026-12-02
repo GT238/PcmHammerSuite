@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PcmSuite.App.Pages.Logs"
+             x:Class="PcmSuite.App.Pages.Logs.LogsPage"
+             x:DataType="vm:LogsViewModel">
+    <Grid RowDefinitions="Auto,Auto,*" Margin="24">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="Logs" FontSize="26" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <CheckBox x:Name="ShowDebug" Content="Include debug messages" IsChecked="{Binding ShowDebug, Mode=TwoWay}"
+                      VerticalAlignment="Center"/>
+            <Button x:Name="Refresh" Content="Refresh" Command="{Binding RefreshCommand}" VerticalAlignment="Center"/>
+        </StackPanel>
+        <TextBlock Grid.Row="1" Text="Everything the engines report, newest last. Debug messages are the engine's own chatter; they matter when something will not work." Opacity="0.7" TextWrapping="Wrap" Margin="0,10,0,0"/>
+        <ListBox x:Name="LineList" Grid.Row="2" ItemsSource="{Binding Lines}" Margin="0,10,0,0"
+                 FontFamily="Consolas, Menlo, DejaVu Sans Mono, monospace" FontSize="12"/>
+    </Grid>
+</UserControl>

@@ -1,8 +1,11 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Threading;
+using PcmSuite.App.Pages.Help;
 using PcmSuite.App.Pages.Log;
+using PcmSuite.App.Pages.Logs;
 using PcmSuite.App.Pages.ReadWrite;
+using PcmSuite.App.Pages.Settings;
 using PcmSuite.App.Pages.TroubleCodes;
 using PcmSuite.App.Pages.Tune;
 using PcmSuite.App.Pages.Vehicle;
@@ -20,11 +23,7 @@ namespace PcmSuite.App;
 /// </summary>
 public partial class MainWindow : Window
 {
-    private static readonly Dictionary<string, (string Title, string Plan)> Pages = new()
-    {
-        ["settings"] = ("Settings",
-            "The projects folder, the interface's defaults, the look of the app."),
-    };
+    private static readonly Dictionary<string, (string Title, string Plan)> Pages = new();
 
     private readonly AppLog log;
     private readonly ConnectionService connection;
@@ -35,6 +34,9 @@ public partial class MainWindow : Window
     private readonly LogViewModel logPage;
     private readonly TroubleCodesViewModel troubleCodes;
     private readonly TuneViewModel tune;
+    private readonly SettingsViewModel settings;
+    private readonly HelpViewModel help;
+    private readonly LogsViewModel logs;
 
     // The XAML runtime loader and the designer construct with no arguments; the app itself passes the real services (see
     // App.OnFrameworkInitializationCompleted). Nothing built here is ever shown.
@@ -52,12 +54,16 @@ public partial class MainWindow : Window
         this.readWrite = new ReadWriteViewModel(log, connection, busLease, projects);
         this.logPage = new LogViewModel(log, connection, busLease, projects);
         this.troubleCodes = new TroubleCodesViewModel(log, connection, () => this.logPage.RunningController);
+        this.settings = new SettingsViewModel(connection, projects);
+        this.help = new HelpViewModel(log);
+        this.logs = new LogsViewModel(log);
         this.tune = new TuneViewModel
         {
             // Projects live on the Vehicle page and profiles on the Log page; the Tune page only needs their outputs.
             ShowProjectControls = false,
             LogFolderProvider = () => this.projects.Project?.LogsFolder,
             ProfilesFolderProvider = () => LogProfileCatalog.SharedFolder,
+            LiveSource = new LogLiveSource(this.logPage),    // the Log page's readings, drawn on the tables
         };
 
         // The Tune page's "Send to Read and write": the saved BIN passed the checksum check, so select it for writing.
@@ -91,13 +97,36 @@ public partial class MainWindow : Window
         this.connection.Changed += this.OnServicesChanged;
         this.projects.Changed += this.OnServicesChanged;
         this.projects.Changed += this.OnProjectChangedForTune;
+        this.Closing += this.OnWindowClosing;
         this.Closed += (_, _) =>
         {
             this.connection.Changed -= this.OnServicesChanged;
             this.projects.Changed -= this.OnServicesChanged;
             this.projects.Changed -= this.OnProjectChangedForTune;
+            this.Closing -= this.OnWindowClosing;
         };
         this.UpdateStatusLine();
+    }
+
+    /// <summary>Closing with unsaved tuning edits asks first; the flag stops the confirm loop when closing for real.</summary>
+    private bool closeConfirmed;
+
+    private async void OnWindowClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (this.closeConfirmed || !this.tune.IsDirty)
+        {
+            return;
+        }
+
+        e.Cancel = true;
+        bool discard = await new QuestionWindow(
+            "Unsaved tuning edits",
+            this.tune.BinName + " has edits that are not saved. Close anyway and lose them?").ShowDialog<bool>(this);
+        if (discard)
+        {
+            this.closeConfirmed = true;
+            this.Close();
+        }
     }
 
     /// <summary>The engine assembly a type comes from, to show the app is built on it.</summary>
@@ -146,6 +175,15 @@ public partial class MainWindow : Window
 
         return new TunePage { DataContext = this.tune };
     }
+
+    /// <summary>The Settings page: projects folder, the remembered interface, the look.</summary>
+    private SettingsPage MakeSettingsPage() => new SettingsPage { DataContext = this.settings };
+
+    /// <summary>The Help page: how the app works, searchable; About and credits live here too.</summary>
+    private HelpPage MakeHelpPage() => new HelpPage { DataContext = this.help };
+
+    /// <summary>The Logs page: everything the engines reported.</summary>
+    private LogsPage MakeLogsPage() => new LogsPage { DataContext = this.logs };
 
     /// <summary>Open a project in the Tune page's engine (its best BIN and XDF with it) and tell the Vehicle page, so
     /// its section says what is loaded. Safe to call from any thread; the engine runs on the UI thread, where the app
@@ -230,6 +268,24 @@ public partial class MainWindow : Window
         if (key == "tune")
         {
             this.Page.Content = this.MakeTunePage();
+            return;
+        }
+
+        if (key == "help")
+        {
+            this.Page.Content = this.MakeHelpPage();
+            return;
+        }
+
+        if (key == "logs")
+        {
+            this.Page.Content = this.MakeLogsPage();
+            return;
+        }
+
+        if (key == "settings")
+        {
+            this.Page.Content = this.MakeSettingsPage();
             return;
         }
 

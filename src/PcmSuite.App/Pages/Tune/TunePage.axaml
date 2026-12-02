@@ -5,10 +5,10 @@
              x:Class="PcmSuite.App.Pages.Tune.TunePage"
              x:DataType="vm:TuneViewModel">
 
-    <!-- The Tune page, section A (open, view, save). The BIN and its XDF are chosen on the Vehicle page, with the
-         project - this page shows what is loaded and works on it: the table tree, the table, Save As with the checksums
-         corrected, and the GM check in view. The decisions are the Tuner's TuneViewModel (created once for the whole
-         app); the saved-BIN name is this page's own, handled in the code-behind. -->
+    <!-- The Tune page. The BIN and its XDF are chosen on the Vehicle page, with the project - this page is the work
+         area: the table tree, the editable table, Save As with the checksums corrected, compare, and the windows
+         (hex, log map, segment swap, find tables). The decisions are the Tuner's TuneViewModel (created once for the
+         whole app); the grid and the saved-BIN name are this page's own, handled in the code-behind. -->
     <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="24">
 
         <!-- ── What is loaded, and the everyday actions ──────────────── -->
@@ -20,28 +20,30 @@
                 <TextBlock Text="{Binding XdfName}" Opacity="0.8" VerticalAlignment="Center"/>
             </StackPanel>
 
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBox x:Name="SaveNameBox" MinWidth="300" PlaceholderText="Name for the saved BIN"/>
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <TextBox x:Name="SaveNameBox" MinWidth="280" PlaceholderText="Name for the saved BIN"/>
                 <Button x:Name="SaveAs" Content="Save As (checksums corrected)" Click="OnSaveAs"/>
                 <Button x:Name="CheckSums" Content="Check checksums" Click="OnCheckChecksums"
                         ToolTip.Tip="Check the BIN as it is now, including unsaved edits, without changing it"/>
                 <Button x:Name="SendToReadWrite" Content="Send to Read and write" Click="OnSendToReadWrite"
                         IsVisible="{Binding ReadyToFlashPath, Converter={x:Static ObjectConverters.IsNotNull}}"
                         ToolTip.Tip="The saved BIN passed the checksum check: hand it to the Read and write page"/>
-            </StackPanel>
-            <TextBlock Text="The BIN being tuned is chosen on the Vehicle page, with the project." Opacity="0.6"/>
+            </WrapPanel>
+
+            <TextBlock Text="The BIN being tuned is chosen on the Vehicle page, with the project." Opacity="0.6" TextWrapping="Wrap"/>
         </StackPanel>
 
-        <!-- ── The GM check: GM's records on the BIN as loaded, saved or last checked ── -->
-        <Border Grid.Row="1" Margin="0,10,0,0" Padding="10,6" CornerRadius="4"
-                Background="#4A3413" IsVisible="{Binding IsNotStock}">
-            <TextBlock Text="{Binding GmCheckSummary}" Foreground="#E8A838" TextWrapping="Wrap"
-                       ToolTip.Tip="{Binding Details}"/>
-        </Border>
-        <Border Grid.Row="1" Margin="0,10,0,0" Padding="10,6" CornerRadius="4"
-                IsVisible="{Binding IsStockOrNoRecord}">
-            <TextBlock Text="{Binding GmCheckSummary}" Opacity="0.8" TextWrapping="Wrap"/>
-        </Border>
+        <!-- ── The GM check, and what a comparison is against ────────── -->
+        <StackPanel Grid.Row="1" Spacing="6" Margin="0,10,0,0">
+            <Border Padding="10,6" CornerRadius="4" Background="#4A3413" IsVisible="{Binding IsNotStock}">
+                <TextBlock Text="{Binding GmCheckSummary}" Foreground="#E8A838" TextWrapping="Wrap"/>
+            </Border>
+            <Border Padding="10,6" CornerRadius="4" IsVisible="{Binding IsStockOrNoRecord}">
+                <TextBlock Text="{Binding GmCheckSummary}" Opacity="0.8" TextWrapping="Wrap"/>
+            </Border>
+            <TextBlock Text="{Binding ReferenceName, StringFormat='Compared with: {0}'}" Opacity="0.8"
+                       IsVisible="{Binding IsComparing}"/>
+        </StackPanel>
 
         <!-- ── Table tree | editor ───────────────────────────────────── -->
         <Grid Grid.Row="2" ColumnDefinitions="360,8,*" Margin="0,10,0,0">
@@ -80,9 +82,9 @@
 
             <Border Grid.Column="2" Margin="8,0,0,0" Padding="12" BorderThickness="1"
                     BorderBrush="{DynamicResource ControlElevationBorderBrush}">
-                <Grid RowDefinitions="Auto,Auto,*">
+                <Grid RowDefinitions="Auto,Auto,Auto,*">
 
-                    <!-- Tables kept open: pick one to switch to it -->
+                    <!-- Tables kept open: pick one to switch to it (its undo history stays with it) -->
                     <ListBox ItemsSource="{Binding OpenTabs}" SelectedItem="{Binding ActiveTab, Mode=TwoWay}"
                              Margin="0,0,0,8" Padding="0" BorderThickness="0" Background="Transparent"
                              IsVisible="{Binding Patch, Converter={x:Static ObjectConverters.IsNull}}">
@@ -107,14 +109,16 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
 
-                    <!-- A binary patch from the XDF. This section shows it read-only; applying (and taking back) comes
-                         with editing. -->
+                    <!-- A binary patch from the XDF, shown instead of a table. -->
                     <StackPanel Grid.Row="1" Spacing="8" IsVisible="{Binding Patch, Converter={x:Static ObjectConverters.IsNotNull}}">
-                        <TextBlock Text="{Binding Patch.Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                        <TextBlock Text="{Binding Patch.State}" Foreground="#E8A838" TextWrapping="Wrap"/>
-                        <TextBlock Text="Patches are applied (and taken back) in the next section; the bytes are shown unchanged."
-                                   Opacity="0.6" TextWrapping="Wrap"/>
-                        <ScrollViewer MaxHeight="480" HorizontalScrollBarVisibility="Auto">
+                        <TextBlock Text="{Binding Patch.Name}" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding Patch.State}" Foreground="#E8A838"/>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="Apply patch" Click="OnApplyPatch" IsEnabled="{Binding Patch.CanApply}"/>
+                            <Button Content="Take patch back" Click="OnRevertPatch" IsEnabled="{Binding Patch.CanRevert}"
+                                    ToolTip.Tip="Restores the bytes from before the patch (or from the compared BIN)"/>
+                        </StackPanel>
+                        <ScrollViewer MaxHeight="440" HorizontalScrollBarVisibility="Auto">
                             <ItemsControl ItemsSource="{Binding Patch.Entries}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:PatchEntryRow">
@@ -123,7 +127,7 @@
                                             <TextBlock FontFamily="Consolas, Menlo, DejaVu Sans Mono, monospace" Opacity="0.8">
                                                 <Run Text="{Binding Address}"/> <Run Text="{Binding Size}"/>
                                             </TextBlock>
-                                            <TextBlock Text="{Binding Data}" TextWrapping="Wrap" Opacity="0.7"
+                                            <TextBlock Text="{Binding Data}" Opacity="0.7"
                                                        FontFamily="Consolas, Menlo, DejaVu Sans Mono, monospace"/>
                                         </StackPanel>
                                     </DataTemplate>
@@ -132,25 +136,28 @@
                         </ScrollViewer>
                     </StackPanel>
 
-                    <!-- The table itself: the grid is built in the code-behind (read-only in this section). -->
-                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
-                                  MaxHeight="560" IsVisible="{Binding Patch, Converter={x:Static ObjectConverters.IsNull}}">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="16">
-                                <TextBlock Text="{Binding Editor.Name}" FontSize="16" FontWeight="SemiBold"/>
-                                <TextBlock Text="{Binding Editor.Units}" Opacity="0.7" VerticalAlignment="Center"/>
-                            </StackPanel>
-                            <ContentControl x:Name="GridHost" Margin="0,10,0,0"/>
-                        </StackPanel>
-                    </ScrollViewer>
+                    <!-- The table itself: the grid is built in the code-behind. -->
+                    <StackPanel Grid.Row="1" Spacing="6" IsVisible="{Binding Patch, Converter={x:Static ObjectConverters.IsNull}}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="{Binding Editor.Name}" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="SelectionText" Grid.Column="1" VerticalAlignment="Center" FontSize="12"
+                                       Opacity="0.8" Margin="12,0,0,0"
+                                       ToolTip.Tip="Click a cell, drag or Shift+click for a block; click a heading for a row or column. Type to edit, Enter commits (Shift+Enter fills the block), +/- nudge, Ctrl+C/V/Z/Y"/>
+                        </Grid>
+                        <TextBlock x:Name="LiveStatus" Foreground="#4FC3F7" FontSize="12"
+                                   IsVisible="False"/>
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" MaxHeight="520">
+                            <ContentControl x:Name="GridHost"/>
+                        </ScrollViewer>
+                    </StackPanel>
 
-                    <TextBlock Grid.Row="2" Text="{Binding Details}" Opacity="0.8" TextWrapping="Wrap" Margin="0,10,0,0"
+                    <TextBlock Grid.Row="2" Text="{Binding Details}" Opacity="0.8" Margin="0,10,0,0"
                                VerticalAlignment="Bottom"/>
                 </Grid>
             </Border>
         </Grid>
 
         <!-- ── Status ────────────────────────────────────────────────── -->
-        <TextBlock Grid.Row="3" Text="{Binding Status}" Opacity="0.75" TextWrapping="Wrap" Margin="0,10,0,0"/>
+        <TextBlock Grid.Row="3" Text="{Binding Status}" Opacity="0.75" Margin="0,10,0,0" TextWrapping="Wrap"/>
     </Grid>
 </UserControl>

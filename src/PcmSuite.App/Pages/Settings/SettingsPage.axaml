@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PcmSuite.App.Pages.Settings"
+             x:Class="PcmSuite.App.Pages.Settings.SettingsPage"
+             x:DataType="vm:SettingsViewModel">
+    <ScrollViewer>
+        <StackPanel MaxWidth="820" HorizontalAlignment="Left" Spacing="12">
+
+            <!-- ── Projects ──────────────────────────────────────────────── -->
+            <Expander IsExpanded="True" Header="Projects" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="10" Margin="0,8,0,0">
+                    <TextBlock TextWrapping="Wrap" Opacity="0.7">
+                        Every vehicle gets a project folder: its reads, saved tunes, logs and notes are kept in it. The
+                        projects are opened on the Vehicle page.
+                    </TextBlock>
+                    <TextBlock TextWrapping="Wrap">
+                        <Run Text="Projects are kept in: "/><Run Text="{Binding ProjectsFolderText}"/>
+                    </TextBlock>
+                    <Button x:Name="ChangeFolder" Content="Change projects folder…" Command="{Binding ChooseProjectsFolderCommand}"/>
+                </StackPanel>
+            </Expander>
+
+            <!-- ── Interface ─────────────────────────────────────────────── -->
+            <Expander IsExpanded="False" Header="Interface" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="10" Margin="0,8,0,0">
+                    <TextBlock TextWrapping="Wrap" Opacity="0.7">
+                        The interface is chosen on the Vehicle page (Connect, or Choose interface). What is remembered is
+                        shown here, with the 4x read/write switch: on, reads and writes run four times faster once the
+                        PCM agrees to it.
+                    </TextBlock>
+                    <TextBlock TextWrapping="Wrap">
+                        <Run Text="Remembered interface: "/><Run Text="{Binding ConnectionText}"/>
+                    </TextBlock>
+                    <CheckBox Content="4x read/write" IsChecked="{Binding Enable4x, Mode=TwoWay}"/>
+                </StackPanel>
+            </Expander>
+
+            <!-- ── The look ──────────────────────────────────────────────── -->
+            <Expander IsExpanded="False" Header="Look" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="10" Margin="0,8,0,0">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Dark" Command="{Binding SetThemeCommand}" CommandParameter="Dark"/>
+                        <Button Content="Light" Command="{Binding SetThemeCommand}" CommandParameter="Light"/>
+                        <Button Content="Follow the system" Command="{Binding SetThemeCommand}" CommandParameter="System"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding Status}" Opacity="0.75" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Expander>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

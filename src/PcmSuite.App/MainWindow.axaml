@@ -24,6 +24,8 @@
                     <ListBoxItem Tag="log" Content="Log"/>
                     <ListBoxItem Tag="codes" Content="Trouble codes"/>
                     <ListBoxItem Tag="tune" Content="Tune"/>
+                    <ListBoxItem Tag="help" Content="Help"/>
+                    <ListBoxItem Tag="logs" Content="Logs"/>
                     <ListBoxItem Tag="settings" Content="Settings"/>
                 </ListBox>
             </DockPanel>

@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PcmSuite.App.Pages.Help"
+             x:Class="PcmSuite.App.Pages.Help.HelpPage"
+             x:DataType="vm:HelpViewModel">
+    <Grid RowDefinitions="Auto,*" ColumnDefinitions="240,380,*" Margin="24">
+
+        <StackPanel Grid.Column="0" Spacing="10">
+            <TextBlock Text="Help" FontSize="26" FontWeight="SemiBold"/>
+            <TextBlock Text="Topics" Opacity="0.8"/>
+            <ListBox x:Name="TopicList" ItemsSource="{Binding Topics}" SelectedItem="{Binding SelectedTopic}" MinHeight="160"/>
+            <Button x:Name="About" Content="About and credits" Command="{Binding ShowTopicCommand}" CommandParameter="about"/>
+        </StackPanel>
+
+        <StackPanel Grid.Column="1" Spacing="8" Margin="12,0,0,0">
+            <TextBlock Text="Search the help" Opacity="0.8"/>
+            <TextBox x:Name="SearchBox" Text="{Binding SearchText}" PlaceholderText="Type words to look for"/>
+            <ListBox x:Name="ResultList" ItemsSource="{Binding Results}" MinHeight="240" MaxHeight="420"
+                     SelectionChanged="OnResultPicked" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+        </StackPanel>
+
+        <Border Grid.Column="2" BorderThickness="1" BorderBrush="{DynamicResource ControlElevationBorderBrush}"
+                Padding="14" Margin="12,0,0,0">
+            <ScrollViewer>
+                <TextBlock x:Name="PageTextBlock" Text="{Binding PageText}" TextWrapping="Wrap"/>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>
