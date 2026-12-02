@@ -9,7 +9,6 @@
             <TextBlock Text="Help" FontSize="26" FontWeight="SemiBold"/>
             <TextBlock Text="Topics — the manuals, then the app's own pages" Opacity="0.8" TextWrapping="Wrap"/>
             <ListBox x:Name="TopicList" ItemsSource="{Binding Topics}" SelectedItem="{Binding SelectedTopic}" MinHeight="240"/>
-            <Button x:Name="About" Content="About and credits" Command="{Binding ShowTopicCommand}" CommandParameter="about"/>
         </StackPanel>
 
         <StackPanel Grid.Column="1" Spacing="8" Margin="12,44,0,0">
