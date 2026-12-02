@@ -4,8 +4,10 @@ using Avalonia.Threading;
 using PcmSuite.App.Pages.Log;
 using PcmSuite.App.Pages.ReadWrite;
 using PcmSuite.App.Pages.TroubleCodes;
+using PcmSuite.App.Pages.Tune;
 using PcmSuite.App.Pages.Vehicle;
 using PcmSuite.App.Services;
+using PcmSuite.Tune;
 using PcmSuite.Tuning.Core.Models;
 
 namespace PcmSuite.App;
@@ -20,9 +22,6 @@ public partial class MainWindow : Window
 {
     private static readonly Dictionary<string, (string Title, string Plan)> Pages = new()
     {
-        ["tune"] = ("Tune",
-            "Open a BIN from the project with its XDF, edit tables, compare, and save with the checksums corrected and the GM check " +
-            "shown. Built on the Tuner's engine. Live values from the Log page show on the tables."),
         ["settings"] = ("Settings",
             "The projects folder, the interface's defaults, the look of the app."),
     };
@@ -35,6 +34,7 @@ public partial class MainWindow : Window
     private readonly ReadWriteViewModel readWrite;
     private readonly LogViewModel logPage;
     private readonly TroubleCodesViewModel troubleCodes;
+    private readonly TuneViewModel tune;
 
     // The XAML runtime loader and the designer construct with no arguments; the app itself passes the real services (see
     // App.OnFrameworkInitializationCompleted). Nothing built here is ever shown.
@@ -52,6 +52,22 @@ public partial class MainWindow : Window
         this.readWrite = new ReadWriteViewModel(log, connection, busLease, projects);
         this.logPage = new LogViewModel(log, connection, busLease, projects);
         this.troubleCodes = new TroubleCodesViewModel(log, connection, () => this.logPage.RunningController);
+        this.tune = new TuneViewModel
+        {
+            // Projects live on the Vehicle page and profiles on the Log page; the Tune page only needs their outputs.
+            ShowProjectControls = false,
+            LogFolderProvider = () => this.projects.Project?.LogsFolder,
+            ProfilesFolderProvider = () => LogProfileCatalog.SharedFolder,
+        };
+
+        // The Tune page's "Send to Read and write": the saved BIN passed the checksum check, so select it for writing.
+        this.tune.SendToFlashRequested += path =>
+        {
+            this.readWrite.HandOffBin(path);
+            this.Navigation.SelectedItem = this.Navigation.Items
+                .OfType<ListBoxItem>()
+                .First(item => item.Tag as string == "readwrite");
+        };
 
         this.InitializeComponent();
         this.BuildText.Text = $"Version {BuildInfo.Version} · PCM Hammer {BuildInfo.HammerCommit} · Tuner {BuildInfo.TunerCommit} · " +
@@ -82,6 +98,17 @@ public partial class MainWindow : Window
 
     /// <summary>The Trouble codes page: read and clear codes without stopping a running log.</summary>
     private TroubleCodesPage MakeTroubleCodesPage() => new TroubleCodesPage { DataContext = this.troubleCodes };
+
+    /// <summary>The Tune page (section 5.4 A): the Tuner's engine with the app's own views around it.</summary>
+    private TunePage MakeTunePage()
+    {
+        if (this.projects.Project is { } project && this.tune.CurrentProject?.ProjectFolder != project.ProjectFolder)
+        {
+            _ = this.tune.OpenProjectAsync(project);   // also opens the project's last BIN with its XDF, in the background
+        }
+
+        return new TunePage { DataContext = this.tune };
+    }
 
     /// <summary>The status line follows the services wherever the change came from (engines can be off the UI thread).</summary>
     private void OnServicesChanged() => Dispatcher.UIThread.Post(this.UpdateStatusLine);
@@ -122,6 +149,12 @@ public partial class MainWindow : Window
         if (key == "codes")
         {
             this.Page.Content = this.MakeTroubleCodesPage();
+            return;
+        }
+
+        if (key == "tune")
+        {
+            this.Page.Content = this.MakeTunePage();
             return;
         }
 

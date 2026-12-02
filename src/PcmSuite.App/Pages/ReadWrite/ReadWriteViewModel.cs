@@ -466,6 +466,25 @@ public partial class ReadWriteViewModel : ObservableObject
 
     private void OnProjectsChanged() => this.RefreshFiles();
 
+    /// <summary>
+    /// The Tune page saved a BIN and it passed the checksum check: select it for writing. Refreshes the file list first,
+    /// so a file saved after the page was built is in it.
+    /// </summary>
+    public void HandOffBin(string path)
+    {
+        this.RefreshFiles();
+        if (this.ProjectFiles.FirstOrDefault(f => string.Equals(f.Path, path, StringComparison.OrdinalIgnoreCase)) is { } file)
+        {
+            this.SelectedFile = file;
+            this.Status = "The Tune page handed over " + file.Name + ". Choose the write type, then Write.";
+        }
+        else
+        {
+            this.Status = "The Tune page sent " + System.IO.Path.GetFileName(path) +
+                          ", but it is not in the open project's folders, so it cannot be written from here.";
+        }
+    }
+
     private void OnLogStatusChanged()
     {
         _ = this.UiInvoke(() =>

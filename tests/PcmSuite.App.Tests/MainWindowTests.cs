@@ -83,4 +83,24 @@ public class MainWindowTests : IDisposable
 
         Assert.Equal("TroubleCodesPage", shown);
     }
+
+    [Fact]
+    public void TheTunePage_IsItsOwnPageInTheMenu()
+    {
+        _ = HeadlessUi.Session;
+
+        string shown = HeadlessUi.Session.Dispatch(
+            () =>
+            {
+                MainWindow window = new MainWindow();
+                window.Show();
+                window.Navigation.SelectedIndex = 4;    // Tune
+                string name = window.Page.Content?.GetType().Name ?? "(nothing)";
+                window.Close();
+                return name;
+            },
+            CancellationToken.None).GetAwaiter().GetResult();
+
+        Assert.Equal("TunePage", shown);
+    }
 }

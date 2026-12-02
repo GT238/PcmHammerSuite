@@ -1,0 +1,262 @@
+using System.Globalization;
+using System.Text;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.LogicalTree;
+using PcmSuite.App.Pages.ReadWrite;
+using PcmSuite.App.Pages.Tune;
+using PcmSuite.App.Services;
+using PcmSuite.Tune;
+using PcmSuite.Tuning.Core.Models;
+using PcmSuite.Tuning.Core.Parsers;
+using Xunit;
+
+namespace PcmSuite.App.Tests;
+
+/// <summary>
+/// The Tune page, section A (open, view, save): a BIN from the project opens with its XDF, the table tree and the
+/// read-only grid show it, Save As corrects the checksums and shows the GM check, and the saved BIN hands over to the
+/// Read and write page. Everything runs on synthetic files (a checksum-valid P01 image and an XDF written by the
+/// engine's own writer), so no real tune is ever touched.
+/// </summary>
+[Collection("scratch folders")]
+public class TunePageTests : IDisposable
+{
+    private readonly string scratch;
+    private readonly string? oldData;
+    private readonly string? oldDocs;
+
+    public TunePageTests()
+    {
+        this.scratch = Path.Combine(Path.GetTempPath(), "PcmSuiteAppTests", Guid.NewGuid().ToString("N"));
+        this.oldData = Environment.GetEnvironmentVariable("PCMSUITE_DATA");
+        this.oldDocs = Environment.GetEnvironmentVariable("PCMSUITE_DOCS");
+        Environment.SetEnvironmentVariable("PCMSUITE_DATA", Path.Combine(this.scratch, "data"));
+        Environment.SetEnvironmentVariable("PCMSUITE_DOCS", Path.Combine(this.scratch, "docs"));
+    }
+
+    public void Dispose()
+    {
+        Environment.SetEnvironmentVariable("PCMSUITE_DATA", this.oldData);
+        Environment.SetEnvironmentVariable("PCMSUITE_DOCS", this.oldDocs);
+    }
+
+    // ── Fixtures: a checksum-valid synthetic P01 and a real XDF from the engine's writer ──
+
+    private const uint OsId = 12212156;
+
+    // Plausible GM part numbers for the seven calibration segments, in table order (as the Tuner's own tests use).
+    private static readonly uint[] CalibrationParts = { 12587601, 12587602, 12587604, 12587605, 12587606, 12587607, 12587608 };
+
+    /// <summary>A made-up P01 whose OS table, calibration part numbers and checksums are valid (the same layout the
+    /// Tuner's own synthetic PCM builder uses), with the part number in ASCII so XDF auto-detect can match an XDF by
+    /// name.</summary>
+    private static byte[] SyntheticP01()
+    {
+        byte[] image = new byte[512 * 1024];
+        new Random((int)OsId).NextBytes(image);                       // the operating system code
+
+        byte[] calibration = new byte[0x20000 - 0x4000];
+        new Random(7).NextBytes(calibration);                         // the factory area
+        Array.Copy(calibration, 0, image, 0x4000, calibration.Length);
+
+        image[0x1FFFE] = 0x4A; image[0x1FFFF] = 0xFC;                 // what PCM Hammer takes for a P01
+        image[0x7FFFE] = 0x4A; image[0x7FFFF] = 0xFC;
+
+        WriteUInt32(image, 0x504, OsId);
+
+        // Segment 0 is the whole image (its checksum is at 0x500); the others are calibration inside the factory area,
+        // each carrying a plausible GM part number four bytes in (what the GM check reads).
+        (uint Start, uint End)[] segments =
+        {
+            (0, 512 * 1024u - 1), (0x8000, 0xFFFF), (0x10000, 0x13FFF), (0x14000, 0x17FFF),
+            (0x18000, 0x19FFF), (0x1A000, 0x1BFFF), (0x1C000, 0x1DFFF), (0x1E000, 0x1FFDF),
+        };
+        for (int s = 0; s < segments.Length; s++)
+        {
+            WriteUInt32(image, 0x50C + s * 8, segments[s].Start);
+            WriteUInt32(image, 0x50C + s * 8 + 4, segments[s].End);
+        }
+
+        for (int i = 1; i < segments.Length; i++)
+        {
+            WriteUInt32(image, (int)segments[i].Start + 4, CalibrationParts[i - 1]);
+        }
+
+        Encoding.ASCII.GetBytes(OsId.ToString()).CopyTo(image, 0x100);
+        ChecksumCalculator.CorrectSegmentTable(image);
+        return image;
+    }
+
+    private static void WriteUInt32(byte[] image, int at, uint value)
+    {
+        image[at] = (byte)(value >> 24);
+        image[at + 1] = (byte)(value >> 16);
+        image[at + 2] = (byte)(value >> 8);
+        image[at + 3] = (byte)value;
+    }
+
+    private static TableDefinition VeTable() => new()
+    {
+        Name = "B0101 - Main VE Table",
+        Description = "Volumetric efficiency. RPM across, MAP down.",
+        Category = "Airflow",
+        SubCategory = "Fuel",
+        Address = 0x8360,
+        Rows = 3,
+        Columns = 4,
+        ElementBits = 16,
+        ZUnits = "g*K/kPa",
+        DecimalPlaces = 4,
+        ScalingEquation = "X*0.0001953125",
+        XUnits = "RPM",
+        XLabels = new List<string> { "400", "800", "1200", "1600" },
+        XLabelsAreReal = true,
+        YUnits = "MAP (kPa)",
+        YLabels = new List<string> { "15", "20", "25" },
+        YLabelsAreReal = true,
+    };
+
+    /// <summary>A project with the synthetic BIN and a matching XDF in its folder (the XDF name carries the part
+    /// number the BIN contains, which is how auto-detect finds it).</summary>
+    private (ProjectService Projects, ProjectInfo Project, string BinPath) MakeProject()
+    {
+        ProjectService projects = new();
+        ProjectInfo project = projects.Create(new ProjectInfo { Name = "Tune test" });
+        projects.Open(project);
+        project.EnsureFolders();
+
+        string binPath = Path.Combine(project.ProjectFolder, "Test tune 12212156.bin");
+        File.WriteAllBytes(binPath, SyntheticP01());
+        XdfWriter.Write(
+            Path.Combine(project.ProjectFolder, "OS 12212156 test.xdf"),
+            new[] { VeTable() },
+            "OS 12212156 test",
+            "A test definition.",
+            512 * 1024);
+        return (projects, project, binPath);
+    }
+
+    private static async Task<TuneViewModel> LoadedViewModel(ProjectInfo project)
+    {
+        TuneViewModel viewModel = new TuneViewModel { ShowProjectControls = false };
+        await viewModel.OpenProjectAsync(project);   // opens the project's best BIN with its XDF
+        return viewModel;
+    }
+
+    // ── The flows ─────────────────────────────────────────────────
+
+    [Fact]
+    public async Task OpeningTheProject_OpensItsBin_AutoDetectsTheXdf_AndListsItsTables()
+    {
+        (_, ProjectInfo project, string binPath) = this.MakeProject();
+
+        TuneViewModel viewModel = await LoadedViewModel(project);
+
+        Assert.Equal(Path.GetFileName(binPath), viewModel.BinName);
+        Assert.Contains("auto-detected", viewModel.XdfName);
+        Assert.NotEmpty(viewModel.Categories);                 // the table tree is filled
+        Assert.Null(viewModel.SelectedNode);
+
+        // Selecting the table builds its editor: one open tab, values formatted in the table's units.
+        ParameterNode node = FindTableNode(viewModel.Categories);
+        viewModel.SelectedNode = node;
+        Assert.NotNull(viewModel.Editor);
+        Assert.Single(viewModel.OpenTabs);
+        Assert.Equal(3, viewModel.Editor!.Rows);
+        Assert.Equal(4, viewModel.Editor.Columns);
+        Assert.True(double.TryParse(viewModel.Editor.CellText(0, 0), NumberStyles.Float, CultureInfo.InvariantCulture, out _),
+            "the cell text should be the table's scaled number, not a placeholder");
+    }
+
+    [Fact]
+    public async Task SavingAs_CorrectsTheChecksums_ShowsTheGmCheck_AndHandsTheFileOver()
+    {
+        (ProjectService projects, ProjectInfo project, _) = this.MakeProject();
+        TuneViewModel viewModel = await LoadedViewModel(project);
+
+        string savePath = Path.Combine(project.EditsFolder, viewModel.SuggestedSaveName());
+        await viewModel.SaveAsAsync(savePath);
+
+        Assert.True(File.Exists(savePath), "the saved BIN should be in the project's edits folder");
+        Assert.Contains("Saved as", viewModel.Status);
+        Assert.NotNull(viewModel.GmCheck);                     // the GM check is shown with the save
+        Assert.Equal(savePath, viewModel.ReadyToFlashPath);    // checksums valid, so the file may be flashed
+
+        // The hand-off: the Read and write page takes the file and selects it for writing.
+        AppLog log = new AppLog();
+        ConnectionService connection = new ConnectionService(log);
+        ReadWriteViewModel readWrite = new ReadWriteViewModel(log, connection, new BusLease(log), projects);
+        readWrite.HandOffBin(savePath);
+        Assert.Equal(savePath, readWrite.SelectedFile?.Path);
+        Assert.Contains("handed over", readWrite.Status);
+    }
+
+    [Fact]
+    public async Task ThePage_ShowsTheTree_TheGrid_AndTheGmBanner()
+    {
+        (_, ProjectInfo project, _) = this.MakeProject();
+        TuneViewModel viewModel = await LoadedViewModel(project);
+        viewModel.SelectedNode = FindTableNode(viewModel.Categories);
+
+        string savePath = Path.Combine(project.EditsFolder, viewModel.SuggestedSaveName());
+        await viewModel.SaveAsAsync(savePath);
+
+        (int TreeItems, int CellBoxes, string? SaveName, bool BannerVisible, string BannerText) shown =
+            HeadlessUi.Session.Dispatch(
+                () =>
+                {
+                    TunePage page = new TunePage { DataContext = viewModel };
+                    Window window = new Window { Content = page, Width = 1300, Height = 900 };
+                    window.Show();
+                    window.UpdateLayout();
+
+                    TreeView tree = page.GetLogicalDescendants().OfType<TreeView>().Single();
+                    ContentControl gridHost = page.GetLogicalDescendants().OfType<ContentControl>()
+                        .First(c => c.Name == "GridHost");
+                    Grid grid = (Grid)gridHost.Content!;
+                    int cellBoxes = grid.Children.OfType<TextBox>().Count();
+                    TextBox? saveName = page.GetLogicalDescendants().OfType<TextBox>()
+                        .First(t => t.Name == "SaveNameBox");
+
+                    // The GM banner: visible with the summary after a save (the synthetic BIN checks out as stock).
+                    TextBlock banner = page.GetLogicalDescendants().OfType<TextBlock>()
+                        .First(t => t.Text != null && t.Text.StartsWith("GM check:"));
+
+                    window.Close();
+                    return (tree.Items.Count, cellBoxes, saveName.Text, true, banner.Text ?? "");
+                },
+                CancellationToken.None).GetAwaiter().GetResult();
+
+        Assert.Equal(viewModel.Categories.Count, shown.TreeItems);
+        Assert.Equal(3 * 4, shown.CellBoxes);                  // the twelve value cells (headings are text, not boxes)
+        Assert.EndsWith(".bin", shown.SaveName);               // the saved-BIN name is suggested
+        Assert.True(shown.BannerVisible);
+        Assert.Contains("GM check:", shown.BannerText);
+    }
+
+    private static ParameterNode FindTableNode(System.Collections.ObjectModel.ObservableCollection<ParameterNode> nodes)
+    {
+        foreach (ParameterNode node in nodes)
+        {
+            if (node.Table != null)
+            {
+                return node;
+            }
+
+            if (node.Children.Count > 0)
+            {
+                try
+                {
+                    return FindTableNode(node.Children);
+                }
+                catch (InvalidOperationException)
+                {
+                    // keep looking through the other branches
+                }
+            }
+        }
+
+        throw new InvalidOperationException("the loaded XDF produced no table nodes");
+    }
+}

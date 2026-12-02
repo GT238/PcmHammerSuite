@@ -1,0 +1,167 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PcmSuite.Tune"
+             xmlns:core="using:PcmSuite.Tuning.Core.Models"
+             x:Class="PcmSuite.App.Pages.Tune.TunePage"
+             x:DataType="vm:TuneViewModel">
+
+    <!-- The Tune page, section A (open, view, save): a BIN from the project opened with its XDF, the table tree, the
+         table read-only, Save As with the checksums corrected and the GM check in view. The decisions are the Tuner's
+         TuneViewModel (created once for the whole app); the BIN and XDF lists and the saved-BIN name are this page's
+         own, handled in the code-behind. -->
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="24">
+
+        <!-- ── What is loaded, and the everyday actions ──────────────── -->
+        <StackPanel Grid.Row="0" Spacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                <TextBlock Text="{Binding BinName}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <TextBlock Text="* unsaved edits" FontWeight="SemiBold" Foreground="Orange" VerticalAlignment="Center"
+                           IsVisible="{Binding IsDirty}"/>
+                <TextBlock Text="{Binding XdfName}" Opacity="0.8" VerticalAlignment="Center"/>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <ComboBox x:Name="BinList" MinWidth="320" ToolTip.Tip="BINs in the open project (its saved tunes and reads)"/>
+                <Button x:Name="OpenBin" Content="Open BIN" Click="OnOpenBin"/>
+                <Button x:Name="AutoXdf" Content="Auto-detect XDF" Click="OnAutoXdf"
+                        ToolTip.Tip="Re-open the BIN and let its part numbers pick the XDF"/>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <ComboBox x:Name="XdfList" MinWidth="280" ToolTip.Tip="XDFs in the project folder and the shared XDF library"/>
+                <Button x:Name="UseXdf" Content="Use this XDF" Click="OnUseXdf"/>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBox x:Name="SaveNameBox" MinWidth="300" PlaceholderText="Name for the saved BIN"/>
+                <Button x:Name="SaveAs" Content="Save As (checksums corrected)" Click="OnSaveAs"/>
+                <Button x:Name="CheckSums" Content="Check checksums" Click="OnCheckChecksums"
+                        ToolTip.Tip="Check the BIN as it is now, including unsaved edits, without changing it"/>
+                <Button x:Name="SendToReadWrite" Content="Send to Read and write" Click="OnSendToReadWrite"
+                        IsVisible="{Binding ReadyToFlashPath, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        ToolTip.Tip="The saved BIN passed the checksum check: hand it to the Read and write page"/>
+            </StackPanel>
+        </StackPanel>
+
+        <!-- ── The GM check: GM's records on the BIN as loaded, saved or last checked ── -->
+        <Border Grid.Row="1" Margin="0,10,0,0" Padding="10,6" CornerRadius="4"
+                Background="#4A3413" IsVisible="{Binding IsNotStock}">
+            <TextBlock Text="{Binding GmCheckSummary}" Foreground="#E8A838" TextWrapping="Wrap"
+                       ToolTip.Tip="{Binding Details}"/>
+        </Border>
+        <Border Grid.Row="1" Margin="0,10,0,0" Padding="10,6" CornerRadius="4"
+                IsVisible="{Binding IsStockOrNoRecord}">
+            <TextBlock Text="{Binding GmCheckSummary}" Opacity="0.8" TextWrapping="Wrap"/>
+        </Border>
+
+        <!-- ── Table tree | editor ───────────────────────────────────── -->
+        <Grid Grid.Row="2" ColumnDefinitions="360,8,*" Margin="0,10,0,0">
+
+            <Border BorderThickness="1" BorderBrush="{DynamicResource ControlElevationBorderBrush}">
+                <Grid RowDefinitions="Auto,Auto,*" Margin="6">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBox PlaceholderText="Search parameters..." Text="{Binding SearchText}"/>
+                        <ComboBox Grid.Column="1" Margin="6,0,0,0" MinWidth="120"
+                                  ItemsSource="{x:Static vm:TuneViewModel.TagFilterChoices}"
+                                  SelectedItem="{Binding TagFilter}"/>
+                    </Grid>
+                    <CheckBox Grid.Row="1" Margin="2,6,0,4" Content="Changed tables only"
+                              IsVisible="{Binding IsComparing}" IsChecked="{Binding ChangedOnly}"/>
+                    <TreeView Grid.Row="2" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedNode}">
+                        <TreeView.ItemTemplate>
+                            <TreeDataTemplate DataType="core:ParameterNode" ItemsSource="{Binding Children}">
+                                <StackPanel Orientation="Horizontal" Spacing="6" MinHeight="28" Background="Transparent">
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="●" Foreground="Orange" VerticalAlignment="Center"
+                                               IsVisible="{Binding HasChanges}"/>
+                                    <TextBlock Text="⭐" FontSize="11" VerticalAlignment="Center"
+                                               IsVisible="{Binding IsPinned}"/>
+                                    <TextBlock Text="📝" FontSize="11" VerticalAlignment="Center"
+                                               IsVisible="{Binding HasNote}"/>
+                                    <Border CornerRadius="3" Padding="5,0" VerticalAlignment="Center"
+                                            Background="{Binding TagColor}" IsVisible="{Binding HasTag}">
+                                        <TextBlock Text="{Binding Tag}" FontSize="10" Foreground="White"/>
+                                    </Border>
+                                </StackPanel>
+                            </TreeDataTemplate>
+                        </TreeView.ItemTemplate>
+                    </TreeView>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="2" Margin="8,0,0,0" Padding="12" BorderThickness="1"
+                    BorderBrush="{DynamicResource ControlElevationBorderBrush}">
+                <Grid RowDefinitions="Auto,Auto,*">
+
+                    <!-- Tables kept open: pick one to switch to it -->
+                    <ListBox ItemsSource="{Binding OpenTabs}" SelectedItem="{Binding ActiveTab, Mode=TwoWay}"
+                             Margin="0,0,0,8" Padding="0" BorderThickness="0" Background="Transparent"
+                             IsVisible="{Binding Patch, Converter={x:Static ObjectConverters.IsNull}}">
+                        <ListBox.Styles>
+                            <Style Selector="ListBoxItem">
+                                <Setter Property="Padding" Value="8,3"/>
+                                <Setter Property="MinHeight" Value="0"/>
+                            </Style>
+                        </ListBox.Styles>
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:EditorTab">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="{Binding Title}" MaxWidth="190" TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center" ToolTip.Tip="{Binding Title}"/>
+                                    <Button Content="✕" Padding="4,0" FontSize="11" Click="OnCloseTab"
+                                            Background="Transparent" BorderThickness="0" ToolTip.Tip="Close this table"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- A binary patch from the XDF. This section shows it read-only; applying (and taking back) comes
+                         with editing. -->
+                    <StackPanel Grid.Row="1" Spacing="8" IsVisible="{Binding Patch, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <TextBlock Text="{Binding Patch.Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Patch.State}" Foreground="#E8A838" TextWrapping="Wrap"/>
+                        <TextBlock Text="Patches are applied (and taken back) in the next section; the bytes are shown unchanged."
+                                   Opacity="0.6" TextWrapping="Wrap"/>
+                        <ScrollViewer MaxHeight="480" HorizontalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Patch.Entries}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PatchEntryRow">
+                                        <StackPanel Margin="0,0,0,8">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                            <TextBlock FontFamily="Consolas, Menlo, DejaVu Sans Mono, monospace" Opacity="0.8">
+                                                <Run Text="{Binding Address}"/> <Run Text="{Binding Size}"/>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding Data}" TextWrapping="Wrap" Opacity="0.7"
+                                                       FontFamily="Consolas, Menlo, DejaVu Sans Mono, monospace"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+
+                    <!-- The table itself: the grid is built in the code-behind (read-only in this section). -->
+                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                                  MaxHeight="560" IsVisible="{Binding Patch, Converter={x:Static ObjectConverters.IsNull}}">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="16">
+                                <TextBlock Text="{Binding Editor.Name}" FontSize="16" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding Editor.Units}" Opacity="0.7" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <ContentControl x:Name="GridHost" Margin="0,10,0,0"/>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <TextBlock Grid.Row="2" Text="{Binding Details}" Opacity="0.8" TextWrapping="Wrap" Margin="0,10,0,0"
+                               VerticalAlignment="Bottom"/>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ── Status ────────────────────────────────────────────────── -->
+        <TextBlock Grid.Row="3" Text="{Binding Status}" Opacity="0.75" TextWrapping="Wrap" Margin="0,10,0,0"/>
+    </Grid>
+</UserControl>
