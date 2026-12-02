@@ -6,6 +6,19 @@ using PcmSuite.Tuning.Core.Models;
 
 namespace PcmSuite.App.Pages.Vehicle;
 
+/// <summary>A BIN in the open project: a saved tune (edits) or a read, for the Vehicle page's tune-file picker.</summary>
+public sealed record TunableBin(string Path, string Folder)
+{
+    public string Name => System.IO.Path.GetFileName(this.Path);
+    public string FolderName => this.Folder;
+}
+
+/// <summary>An XDF the Tune page could use, shown in the picker by its file name.</summary>
+public sealed record TunableXdf(string Path)
+{
+    public string Name => System.IO.Path.GetFileName(this.Path);
+}
+
 /// <summary>
 /// The Vehicle page: connect the interface once, see the PCM it finds, and put a project around it. Connect uses the
 /// remembered interface when there is one and asks (the app's own picker) when there is not; the details come from the
@@ -37,6 +50,7 @@ public partial class VehicleViewModel : ObservableObject
         this.SaveChoice = this.connection.SaveSelectionToSettings;
         this.OnConnectionChanged();
         this.RefreshProjects();
+        this.RefreshTunableFiles();
     }
 
     /// <summary>
@@ -81,6 +95,10 @@ public partial class VehicleViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool NewProjectExpanded { get; set; }
+
+    // The BIN (and XDF) the Tune page works on: starts collapsed, out of the way until wanted.
+    [ObservableProperty]
+    public partial bool TuneBinExpanded { get; set; }
 
     // Editing the open project's details: the form is loaded from the project when it opens, and saved back on demand.
     // The folder keeps its name; Name is the project's display name, as in the Tuner.
@@ -202,6 +220,122 @@ public partial class VehicleViewModel : ObservableObject
     // ── Project ───────────────────────────────────────────────────
 
     public System.Collections.ObjectModel.ObservableCollection<ProjectInfo> Projects { get; } = new();
+
+    /// <summary>The BINs in the open project (its saved tunes and reads): what the Tune page can work on.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<TunableBin> TunableBins { get; } = new();
+
+    /// <summary>The XDFs in the project folder and the shared library, for when auto-detect is not wanted.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<TunableXdf> TunableXdfs { get; } = new();
+
+    [ObservableProperty]
+    public partial TunableXdf? SelectedTunableXdf { get; set; }
+
+    [ObservableProperty]
+    public partial string TuneStateText { get; set; } = "No BIN is open for tuning yet.";
+
+    /// <summary>Opens a BIN for tuning. MainWindow wires this to the Tune page's engine (the Tune page itself never
+    /// opens files); the tests set their own and count the calls.</summary>
+    public Func<string, Task>? OpenBinRequested { get; set; }
+
+    /// <summary>Opens an XDF against the BIN that is open for tuning, in place of the auto-detected one.</summary>
+    public Func<string, Task>? OpenXdfRequested { get; set; }
+
+    /// <summary>Re-read the project's BINs and XDFs. The page calls this when it is shown, because files change while
+    /// other pages are up (a read lands in reads, a save in edits).</summary>
+    public void RefreshTunableFiles()
+    {
+        this.TunableBins.Clear();
+        this.TunableXdfs.Clear();
+        if (this.projects.Project is not { } project)
+        {
+            return;
+        }
+
+        List<TunableBin> found = new();
+        foreach ((string folder, string label) in new[]
+                 {
+                     (project.EditsFolder, "edits"),
+                     (project.ReadsFolder, "reads"),
+                     (project.ProjectFolder, "project"),
+                 })
+        {
+            if (!Directory.Exists(folder))
+            {
+                continue;
+            }
+
+            foreach (string file in Directory.GetFiles(folder, "*.bin"))
+            {
+                found.Add(new TunableBin(file, label));
+            }
+        }
+
+        foreach (TunableBin bin in found.OrderByDescending(f => File.GetLastWriteTime(f.Path)))
+        {
+            this.TunableBins.Add(bin);
+        }
+
+        foreach (string folder in new[] { project.ProjectFolder, ProjectInfo.XdfLibraryFolder })
+        {
+            if (!Directory.Exists(folder))
+            {
+                continue;
+            }
+
+            foreach (string file in Directory.GetFiles(folder, "*.xdf").OrderBy(f => System.IO.Path.GetFileName(f), StringComparer.OrdinalIgnoreCase))
+            {
+                TunableXdf xdf = new TunableXdf(file);
+                if (!this.TunableXdfs.Contains(xdf))
+                {
+                    this.TunableXdfs.Add(xdf);
+                }
+            }
+        }
+    }
+
+    /// <summary>Use this BIN for tuning: it opens (with its XDF found by itself) and the Tune page shows it.</summary>
+    [RelayCommand]
+    private async Task UseBinAsync(string? path)
+    {
+        if (this.Busy || path == null)
+        {
+            return;
+        }
+
+        if (this.OpenBinRequested == null)
+        {
+            this.Status = "There is nowhere to open the BIN yet.";
+            return;
+        }
+
+        await this.OpenBinRequested(path);
+    }
+
+    /// <summary>Use this XDF instead of the auto-detected one.</summary>
+    [RelayCommand]
+    private async Task UseXdfAsync()
+    {
+        if (this.SelectedTunableXdf == null)
+        {
+            this.Status = "Pick an XDF from the list first (the project folder and the shared library).";
+            return;
+        }
+
+        if (this.OpenXdfRequested == null)
+        {
+            this.Status = "There is nowhere to open the XDF yet.";
+            return;
+        }
+
+        await this.OpenXdfRequested(this.SelectedTunableXdf.Path);
+    }
+
+    /// <summary>MainWindow calls this after the Tune page's engine opened (or re-opened) a BIN, so the section says
+    /// what is actually loaded - including the XDF that was found for it.</summary>
+    public void NoteTuneState(string binName, string xdfName)
+    {
+        this.TuneStateText = "Tuning: " + binName + "  ·  " + xdfName;
+    }
 
     [ObservableProperty]
     public partial string CurrentProjectTitle { get; set; } = "none";
@@ -581,5 +715,11 @@ public partial class VehicleViewModel : ObservableObject
             ? "Open or make a project; its reads, tunes and recordings are kept in it."
             : open.Summary + ". Reads, tunes and recordings are in " + open.ProjectFolder + ".";
         this.ProjectsFolderText = this.projects.ProjectsFolder;
+        if (open == null)
+        {
+            this.TuneStateText = "No BIN is open for tuning yet.";    // the project (and its BIN) is gone
+        }
+
+        this.RefreshTunableFiles();    // a different project's BINs and XDFs
     }
 }

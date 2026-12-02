@@ -1,6 +1,4 @@
-using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -11,35 +9,21 @@ using PcmSuite.Tuning.Core.Models;
 namespace PcmSuite.App.Pages.Tune;
 
 /// <summary>
-/// The Tune page's view, section A (open, view, save). The decisions are in the Tuner's <see cref="TuneViewModel"/>,
-/// which MainWindow creates once for the whole app; the page adds what the app's style needs around it - the project's
-/// BIN list, the XDF list, the saved-BIN name - and draws the selected table as a read-only grid (cells are coloured by
-/// their value, and cells that differ from the comparison BIN show orange). Editing is the next section.
+/// The Tune page's view, section A (view, save). The BIN and its XDF are chosen on the Vehicle page, with the project;
+/// this page shows what the Tuner's <see cref="TuneViewModel"/> loaded (MainWindow creates it once for the whole app)
+/// and adds what the app's style needs: the saved-BIN name, and the table drawn as a read-only grid - headings, values
+/// coloured by their size, and cells that differ from the comparison BIN in orange. Editing is the next section.
 /// </summary>
 public partial class TunePage : UserControl
 {
     private TuneViewModel? viewModel;
     private ValueEditorViewModel? hookedEditor;
     private TextBox[,] cells = new TextBox[0, 0];
-    private readonly ObservableCollection<BinChoice> bins = new();
-    private readonly ObservableCollection<XdfChoice> xdfs = new();
 
     public TunePage()
     {
         this.InitializeComponent();
         this.DataContextChanged += (_, _) => this.Wire();
-    }
-
-    /// <summary>A BIN in the open project (a saved tune or a read), for the picker.</summary>
-    private sealed record BinChoice(string Path, string Folder)
-    {
-        public override string ToString() => System.IO.Path.GetFileName(this.Path) + "  (" + this.Folder + ")";
-    }
-
-    /// <summary>An XDF in the project folder or the shared library, for the picker.</summary>
-    private sealed record XdfChoice(string Path)
-    {
-        public override string ToString() => System.IO.Path.GetFileName(this.Path);
     }
 
     private void Wire()
@@ -55,12 +39,10 @@ public partial class TunePage : UserControl
         }
 
         this.viewModel = viewModel;
-        this.BinList.ItemsSource = this.bins;
-        this.XdfList.ItemsSource = this.xdfs;
 
         // Detached in OnUnloaded: the page is rebuilt on every navigation, the view model is not.
         viewModel.PropertyChanged += this.OnViewModelChanged;
-        this.RefreshLists();
+        this.RefreshSaveName();
         this.BuildEditor();
     }
 
@@ -76,67 +58,25 @@ public partial class TunePage : UserControl
         base.OnUnloaded(e);
     }
 
-    /// <summary>The project's BINs and XDFs, and the suggested name for the next saved tune.</summary>
-    private void RefreshLists()
+    /// <summary>The suggested name for the next saved tune (the project's edits folder gets it on Save As).</summary>
+    private void RefreshSaveName()
     {
-        this.bins.Clear();
-        this.xdfs.Clear();
-        this.SaveNameBox.Text = string.Empty;
-        if (this.viewModel?.CurrentProject is not { } project)
-        {
-            return;
-        }
-
-        List<BinChoice> found = new();
-        foreach ((string folder, string label) in new[] { (project.EditsFolder, "edits"), (project.ReadsFolder, "reads"), (project.ProjectFolder, "project") })
-        {
-            if (!Directory.Exists(folder))
-            {
-                continue;
-            }
-
-            foreach (string file in Directory.GetFiles(folder, "*.bin"))
-            {
-                found.Add(new BinChoice(file, label));
-            }
-        }
-
-        foreach (BinChoice choice in found.OrderByDescending(f => File.GetLastWriteTime(f.Path)))
-        {
-            this.bins.Add(choice);
-        }
-
-        foreach (string folder in new[] { project.ProjectFolder, ProjectInfo.XdfLibraryFolder })
-        {
-            if (!Directory.Exists(folder))
-            {
-                continue;
-            }
-
-            foreach (string file in Directory.GetFiles(folder, "*.xdf").OrderBy(f => System.IO.Path.GetFileName(f), StringComparer.OrdinalIgnoreCase))
-            {
-                XdfChoice choice = new XdfChoice(file);
-                if (!this.xdfs.Contains(choice))
-                {
-                    this.xdfs.Add(choice);
-                }
-            }
-        }
-
-        this.SaveNameBox.Text = this.viewModel.SuggestedSaveName();
+        this.SaveNameBox.Text = this.viewModel?.CurrentProject == null
+            ? string.Empty
+            : this.viewModel.SuggestedSaveName();
     }
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
         switch (e.PropertyName)
         {
-            // A table opened, closed or switched: rebuild the grid. A BIN opened or saved: the lists change with it
-            // (and whatever table is open shows the new BIN's values).
+            // A table opened, closed or switched: rebuild the grid. A BIN opened (on the Vehicle page) or saved: the
+            // suggested name changes with it, and whatever table is open shows the new BIN's values.
             case nameof(TuneViewModel.ActiveTab):
             case nameof(TuneViewModel.Editor):
             case nameof(TuneViewModel.BinName):
             case nameof(TuneViewModel.CurrentProject):
-                this.RefreshLists();
+                this.RefreshSaveName();
                 this.BuildEditor();
                 break;
 
@@ -312,32 +252,6 @@ public partial class TunePage : UserControl
     }
 
     // ── The page's own actions ────────────────────────────────────
-
-    private void OnOpenBin(object? sender, RoutedEventArgs e)
-    {
-        if (this.BinList.SelectedItem is BinChoice choice)
-        {
-            _ = this.viewModel?.OpenBinAsync(choice.Path);
-        }
-        else if (this.viewModel != null)
-        {
-            this.viewModel.Status = "Pick a BIN from the list first (the open project's saved tunes and reads).";
-        }
-    }
-
-    private void OnAutoXdf(object? sender, RoutedEventArgs e) => _ = this.viewModel?.AutoDetectXdfAsync();
-
-    private void OnUseXdf(object? sender, RoutedEventArgs e)
-    {
-        if (this.XdfList.SelectedItem is XdfChoice choice)
-        {
-            _ = this.viewModel?.OpenXdfAsync(choice.Path);
-        }
-        else if (this.viewModel != null)
-        {
-            this.viewModel.Status = "Pick an XDF from the list first (the project folder and the shared library).";
-        }
-    }
 
     private void OnSaveAs(object? sender, RoutedEventArgs e)
     {

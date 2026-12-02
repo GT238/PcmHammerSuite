@@ -87,6 +87,40 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
 
+                    <!-- The BIN (and its XDF) the Tune page works on: chosen here, with the project, never on the Tune
+                         page itself. -->
+                    <Expander IsExpanded="{Binding TuneBinExpanded, Mode=TwoWay}" Header="The BIN to tune"
+                              HorizontalAlignment="Stretch" Margin="0,6,0,0" IsEnabled="{Binding HasOpenProject}">
+                        <StackPanel Spacing="10" Margin="0,8,0,0">
+                            <TextBlock Text="{Binding TuneStateText}" Opacity="0.85" TextWrapping="Wrap"/>
+                            <TextBlock Text="BINs in the project (its saved tunes and reads)" Opacity="0.85"/>
+                            <ListBox x:Name="TunableBinList" ItemsSource="{Binding TunableBins}" MaxHeight="200" MinHeight="44">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:TunableBin">
+                                        <Grid ColumnDefinitions="*,Auto" Margin="2">
+                                            <StackPanel Grid.Column="0" Spacing="0">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding FolderName}" Opacity="0.7" FontSize="12"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="Use for tuning" VerticalAlignment="Center"
+                                                    Command="{Binding $parent[ListBox].((vm:VehicleViewModel)DataContext).UseBinCommand}"
+                                                    CommandParameter="{Binding Path}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <ComboBox x:Name="TunableXdfList" MinWidth="300" ItemsSource="{Binding TunableXdfs}"
+                                          SelectedItem="{Binding SelectedTunableXdf}"/>
+                                <Button x:Name="UseXdf" Content="Use this XDF" Command="{Binding UseXdfCommand}"/>
+                            </StackPanel>
+                            <TextBlock TextWrapping="Wrap" Opacity="0.7">
+                                A BIN opens with its XDF found by itself, from the part numbers in the BIN. An XDF chosen
+                                here replaces that - for one of your own definitions, say.
+                            </TextBlock>
+                        </StackPanel>
+                    </Expander>
+
                     <!-- A new project for a new vehicle: out of the way until it is wanted. -->
                     <Expander IsExpanded="{Binding NewProjectExpanded, Mode=TwoWay}" Header="Make a new project"
                               HorizontalAlignment="Stretch" Margin="0,6,0,0">

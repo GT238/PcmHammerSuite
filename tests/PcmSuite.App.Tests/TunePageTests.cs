@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.LogicalTree;
 using PcmSuite.App.Pages.ReadWrite;
 using PcmSuite.App.Pages.Tune;
+using PcmSuite.App.Pages.Vehicle;
 using PcmSuite.App.Services;
 using PcmSuite.Tune;
 using PcmSuite.Tuning.Core.Models;
@@ -51,7 +52,7 @@ public class TunePageTests : IDisposable
     /// <summary>A made-up P01 whose OS table, calibration part numbers and checksums are valid (the same layout the
     /// Tuner's own synthetic PCM builder uses), with the part number in ASCII so XDF auto-detect can match an XDF by
     /// name.</summary>
-    private static byte[] SyntheticP01()
+    internal static byte[] SyntheticP01()
     {
         byte[] image = new byte[512 * 1024];
         new Random((int)OsId).NextBytes(image);                       // the operating system code
@@ -96,7 +97,7 @@ public class TunePageTests : IDisposable
         image[at + 3] = (byte)value;
     }
 
-    private static TableDefinition VeTable() => new()
+    internal static TableDefinition VeTable() => new()
     {
         Name = "B0101 - Main VE Table",
         Description = "Volumetric efficiency. RPM across, MAP down.",
@@ -119,7 +120,7 @@ public class TunePageTests : IDisposable
 
     /// <summary>A project with the synthetic BIN and a matching XDF in its folder (the XDF name carries the part
     /// number the BIN contains, which is how auto-detect finds it).</summary>
-    private (ProjectService Projects, ProjectInfo Project, string BinPath) MakeProject()
+    internal (ProjectService Projects, ProjectInfo Project, string BinPath) MakeProject()
     {
         ProjectService projects = new();
         ProjectInfo project = projects.Create(new ProjectInfo { Name = "Tune test" });
@@ -258,5 +259,107 @@ public class TunePageTests : IDisposable
         }
 
         throw new InvalidOperationException("the loaded XDF produced no table nodes");
+    }
+}
+
+/// <summary>
+/// The Vehicle page's tune-file section: the project's BINs and XDFs are listed there (never on the Tune page), and
+/// picking one hands it to the Tune page's engine. The synthetic fixtures come from TunePageTests.
+/// </summary>
+[Collection("scratch folders")]
+public class VehicleTunePickerTests : IDisposable
+{
+    private readonly string scratch;
+    private readonly string? oldData;
+    private readonly string? oldDocs;
+
+    public VehicleTunePickerTests()
+    {
+        this.scratch = Path.Combine(Path.GetTempPath(), "PcmSuiteAppTests", Guid.NewGuid().ToString("N"));
+        this.oldData = Environment.GetEnvironmentVariable("PCMSUITE_DATA");
+        this.oldDocs = Environment.GetEnvironmentVariable("PCMSUITE_DOCS");
+        Environment.SetEnvironmentVariable("PCMSUITE_DATA", Path.Combine(this.scratch, "data"));
+        Environment.SetEnvironmentVariable("PCMSUITE_DOCS", Path.Combine(this.scratch, "docs"));
+    }
+
+    public void Dispose()
+    {
+        Environment.SetEnvironmentVariable("PCMSUITE_DATA", this.oldData);
+        Environment.SetEnvironmentVariable("PCMSUITE_DOCS", this.oldDocs);
+    }
+
+    [Fact]
+    public void TheLists_FollowTheProject()
+    {
+        (ProjectService projects, ProjectInfo project, string binPath) = this.MakeProject();
+        VehicleViewModel viewModel = new VehicleViewModel(new AppLog(), new ConnectionService(new AppLog()), new BusLease(new AppLog()), projects);
+
+        TunableBin bin = Assert.Single(viewModel.TunableBins);
+        Assert.Equal(Path.GetFileName(binPath), bin.Name);
+        Assert.Contains(viewModel.TunableXdfs, xdf => xdf.Name.Contains("12212156"));
+    }
+
+    [Fact]
+    public async Task PickingABin_RequestsItForTuning_AndSaysWhatIsLoaded()
+    {
+        (ProjectService projects, _, string binPath) = this.MakeProject();
+        VehicleViewModel viewModel = new VehicleViewModel(new AppLog(), new ConnectionService(new AppLog()), new BusLease(new AppLog()), projects);
+
+        string? opened = null;
+        viewModel.OpenBinRequested = path =>
+        {
+            opened = path;
+            return Task.CompletedTask;
+        };
+
+        viewModel.UseBinCommand.Execute(binPath);
+        Assert.Equal(binPath, opened);
+
+        viewModel.NoteTuneState("Test tune.bin", "OS 12212156 test.xdf (auto-detected)");
+        Assert.Contains("Test tune.bin", viewModel.TuneStateText);
+        Assert.Contains("auto-detected", viewModel.TuneStateText);
+    }
+
+    [Fact]
+    public async Task PickingAnXdf_RequestsIt()
+    {
+        (ProjectService projects, _, _) = this.MakeProject();
+        VehicleViewModel viewModel = new VehicleViewModel(new AppLog(), new ConnectionService(new AppLog()), new BusLease(new AppLog()), projects);
+
+        string? opened = null;
+        viewModel.OpenXdfRequested = path =>
+        {
+            opened = path;
+            return Task.CompletedTask;
+        };
+
+        viewModel.SelectedTunableXdf = viewModel.TunableXdfs.First();
+        await viewModel.UseXdfCommand.ExecuteAsync(null);
+        Assert.Equal(viewModel.SelectedTunableXdf.Path, opened);
+
+        // Without a choice there is nothing to open, and the page says so instead of doing nothing.
+        viewModel.SelectedTunableXdf = null;
+        opened = null;
+        await viewModel.UseXdfCommand.ExecuteAsync(null);
+        Assert.Null(opened);
+        Assert.Contains("Pick an XDF", viewModel.Status);
+    }
+
+    private (ProjectService Projects, ProjectInfo Project, string BinPath) MakeProject()
+    {
+        ProjectService projects = new();
+        ProjectInfo project = projects.Create(new ProjectInfo { Name = "Tune picker test" });
+        projects.Open(project);
+        project.EnsureFolders();
+
+        string binPath = Path.Combine(project.ProjectFolder, "Picker tune 12212156.bin");
+        File.WriteAllBytes(binPath, TunePageTests.SyntheticP01());
+        XdfWriter.Write(
+            Path.Combine(project.ProjectFolder, "OS 12212156 test.xdf"),
+            new[] { TunePageTests.VeTable() },
+            "OS 12212156 test",
+            "A test definition.",
+            512 * 1024);
+        return (projects, project, binPath);
     }
 }

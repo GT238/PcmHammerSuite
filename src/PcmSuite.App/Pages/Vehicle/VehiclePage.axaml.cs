@@ -24,6 +24,10 @@ public partial class VehiclePage : UserControl
     {
         base.OnDataContextChanged(e);
         this.WirePickers();
+
+        // The project's BINs and XDFs change while other pages are up (a read lands in reads, a save in edits), and the
+        // view model outlives the page: re-read them every time the page is shown.
+        (this.DataContext as VehicleViewModel)?.RefreshTunableFiles();
     }
 
     /// <summary>

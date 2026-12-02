@@ -17,6 +17,10 @@ internal static class HeadlessUi
 
     private static HeadlessUnitTestSession Start()
     {
+        // The suite blocks threads on purpose (Dispatch, polling waits): keep the pool large enough that the engines'
+        // background work (Task.Run inside, file scans and such) is never left queued behind the blocked test threads.
+        ThreadPool.SetMinThreads(Environment.ProcessorCount * 4, 16);
+
         HeadlessUnitTestSession session = HeadlessUnitTestSession.StartNew(typeof(TestApp));
         session.Dispatch(() => Avalonia.Threading.Dispatcher.UIThread.VerifyAccess(), CancellationToken.None).GetAwaiter().GetResult();
         return session;

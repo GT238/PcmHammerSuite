@@ -69,6 +69,20 @@ public partial class MainWindow : Window
                 .First(item => item.Tag as string == "readwrite");
         };
 
+        // The Vehicle page owns the project and the BIN, and drives the Tune page's engine from there: the Tune page
+        // itself never opens a file. Afterwards the Vehicle page's section says what is actually loaded. The gate keeps
+        // the engine's one job at a time: opening a project and picking a BIN would otherwise run into each other.
+        this.vehicle.OpenBinRequested = async path =>
+        {
+            await this.UseTuneEngineAsync(() => this.tune.OpenBinAsync(path));
+            this.vehicle.NoteTuneState(this.tune.BinName, this.tune.XdfName);
+        };
+        this.vehicle.OpenXdfRequested = async path =>
+        {
+            await this.UseTuneEngineAsync(() => this.tune.OpenXdfAsync(path));
+            this.vehicle.NoteTuneState(this.tune.BinName, this.tune.XdfName);
+        };
+
         this.InitializeComponent();
         this.BuildText.Text = $"Version {BuildInfo.Version} · PCM Hammer {BuildInfo.HammerCommit} · Tuner {BuildInfo.TunerCommit} · " +
                               $"engines: {EngineName(typeof(PcmHacking.Vehicle))}, {EngineName(typeof(ProjectInfo))}";
@@ -76,16 +90,39 @@ public partial class MainWindow : Window
 
         this.connection.Changed += this.OnServicesChanged;
         this.projects.Changed += this.OnServicesChanged;
+        this.projects.Changed += this.OnProjectChangedForTune;
         this.Closed += (_, _) =>
         {
             this.connection.Changed -= this.OnServicesChanged;
             this.projects.Changed -= this.OnServicesChanged;
+            this.projects.Changed -= this.OnProjectChangedForTune;
         };
         this.UpdateStatusLine();
     }
 
     /// <summary>The engine assembly a type comes from, to show the app is built on it.</summary>
     private static string EngineName(Type type) => type.Assembly.GetName().Name ?? "?";
+
+    // For the tests (InternalsVisibleTo): the shared view models and services the wiring runs through.
+    internal VehicleViewModel Vehicle => this.vehicle;
+    internal TuneViewModel Tune => this.tune;
+    internal ProjectService Projects => this.projects;
+
+    /// <summary>One Tune-engine job at a time (opening a project, a BIN or an XDF all rebuild the same state).</summary>
+    private readonly SemaphoreSlim tuneGate = new SemaphoreSlim(1, 1);
+
+    private async Task UseTuneEngineAsync(Func<Task> job)
+    {
+        await this.tuneGate.WaitAsync();
+        try
+        {
+            await job();
+        }
+        finally
+        {
+            this.tuneGate.Release();
+        }
+    }
 
     /// <summary>The Vehicle page, the first one built (section 5.1 of the plan).</summary>
     private VehiclePage MakeVehiclePage() => new VehiclePage { DataContext = this.vehicle };
@@ -104,10 +141,48 @@ public partial class MainWindow : Window
     {
         if (this.projects.Project is { } project && this.tune.CurrentProject?.ProjectFolder != project.ProjectFolder)
         {
-            _ = this.tune.OpenProjectAsync(project);   // also opens the project's last BIN with its XDF, in the background
+            _ = this.OpenProjectInTuneAsync(project);   // also opens the project's last BIN with its XDF, in the background
         }
 
         return new TunePage { DataContext = this.tune };
+    }
+
+    /// <summary>Open a project in the Tune page's engine (its best BIN and XDF with it) and tell the Vehicle page, so
+    /// its section says what is loaded. Safe to call from any thread; the engine runs on the UI thread, where the app
+    /// changes the project.</summary>
+    private async Task OpenProjectInTuneAsync(ProjectInfo project)
+    {
+        try
+        {
+            if (Dispatcher.UIThread.CheckAccess())
+            {
+                await this.UseTuneEngineAsync(() => this.tune.OpenProjectAsync(project));
+            }
+            else
+            {
+                await Dispatcher.UIThread.InvokeAsync(() => this.UseTuneEngineAsync(() => this.tune.OpenProjectAsync(project)));
+            }
+
+            this.vehicle.NoteTuneState(this.tune.BinName, this.tune.XdfName);
+        }
+        catch (Exception exception)
+        {
+            this.log.AddUserMessage("Opening the project for tuning failed: " + exception.Message);
+        }
+    }
+
+    /// <summary>A project opened or closed (on the Vehicle page): the Tune page's engine follows it, so its BIN is
+    /// already loaded by the time the Tune page is visited.</summary>
+    private void OnProjectChangedForTune()
+    {
+        if (this.projects.Project is { } project)
+        {
+            _ = this.OpenProjectInTuneAsync(project);
+        }
+        else
+        {
+            this.tune.CloseProject();
+        }
     }
 
     /// <summary>The status line follows the services wherever the change came from (engines can be off the UI thread).</summary>
