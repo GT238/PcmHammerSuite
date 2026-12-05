@@ -78,6 +78,8 @@
                 <Button x:Name="SwapB" Content="Swap segments…" Click="OnSwap"/>
                 <Button x:Name="UndoSwapB" Content="Undo segment swap" Click="OnUndoSwap"
                         ToolTip.Tip="Put the segments back as they were before the last swap"/>
+                <Button x:Name="SegmentFilesB" Content="Segment files..." Click="OnSegmentFiles"
+                        ToolTip.Tip="Save a calibration segment from the open BIN (P01/P59) as a file, or put a saved one back"/>
                 <Button x:Name="FindTablesB" Content="Copy tables from a similar BIN…" Click="OnFindTables"/>
                 <Button x:Name="UndoCopyB" Content="Undo table copy" Click="OnUndoCopy"
                         ToolTip.Tip="Put the tables back as they were before the last copy"/>

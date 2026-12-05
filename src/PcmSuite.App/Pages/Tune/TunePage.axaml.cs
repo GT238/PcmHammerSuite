@@ -932,6 +932,22 @@ public partial class TunePage : UserControl
 
     private void OnUndoSwap(object? sender, RoutedEventArgs e) => _ = this.viewModel?.UndoSwapAsync();
 
+    private void OnSegmentFiles(object? sender, RoutedEventArgs e)
+    {
+        if (this.viewModel?.BinData == null)
+        {
+            if (this.viewModel != null)
+            {
+                this.viewModel.Status = "Open a BIN first.";
+            }
+
+            return;
+        }
+
+        SegmentFilesWindow window = new(this.viewModel);
+        window.Show(TopLevel.GetTopLevel(this) as Window);
+    }
+
     private void OnFindTables(object? sender, RoutedEventArgs e)
     {
         if (this.viewModel == null)

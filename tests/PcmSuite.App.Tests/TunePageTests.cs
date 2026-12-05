@@ -242,6 +242,42 @@ public class TunePageTests : IDisposable
         Assert.Contains("GM check:", shown.BannerText);
     }
 
+    [Fact]
+    public async Task TheSegmentFilesWindow_ListsTheCalibrationSegments_AndThePageOffersIt()
+    {
+        (_, ProjectInfo project, _) = this.MakeProject();
+        TuneViewModel viewModel = await LoadedViewModel(project);
+
+        (int Rows, string Heading, bool PageHasButton) shown = HeadlessUi.Session.Dispatch(
+            () =>
+            {
+                SegmentFilesWindow window = new(viewModel);
+                window.Show();
+                window.UpdateLayout();
+
+                ListBox list = window.GetLogicalDescendants().OfType<ListBox>().Single();
+                int rows = (list.ItemsSource as System.Collections.IEnumerable)?.Cast<object>().Count() ?? 0;
+                string heading = window.GetLogicalDescendants().OfType<TextBlock>()
+                    .First(t => t.Name == "Heading").Text ?? "";
+
+                TunePage page = new TunePage { DataContext = viewModel };
+                Window pageWindow = new Window { Content = page, Width = 1300, Height = 900 };
+                pageWindow.Show();
+                pageWindow.UpdateLayout();
+                bool hasButton = page.GetLogicalDescendants().OfType<Button>()
+                    .Any(b => b.Name == "SegmentFilesB");
+
+                pageWindow.Close();
+                window.Close();
+                return (rows, heading, hasButton);
+            },
+            CancellationToken.None).GetAwaiter().GetResult();
+
+        Assert.Equal(7, shown.Rows);    // the whole-image entry is not offered
+        Assert.Contains(viewModel.BinName, shown.Heading);
+        Assert.True(shown.PageHasButton, "the Tune page should offer Segment files...");
+    }
+
     // ── Section D: the extras ──────────────────────────────────────
 
     [Fact]
