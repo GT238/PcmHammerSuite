@@ -1,8 +1,10 @@
 using System.Globalization;
 using System.Text;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 using PcmHacking;
 using PcmSuite.App.Pages.Log;
 using PcmSuite.App.Pages.ReadWrite;
@@ -243,6 +245,75 @@ public class TunePageTests : IDisposable
     }
 
     [Fact]
+    public async Task ATablesDetails_AreTheHoverTipOnItsNameInTheTree_NotABlockUnderTheTable()
+    {
+        (_, ProjectInfo project, _) = this.MakeProject();
+        TuneViewModel viewModel = await LoadedViewModel(project);
+
+        (string? Tip, string Name, string Expected, bool DetailsBlock) shown = HeadlessUi.Session.Dispatch(
+            () =>
+            {
+                TunePage page = new TunePage { DataContext = viewModel };
+                Window window = new Window { Content = page, Width = 1300, Height = 900 };
+                window.Show();
+                window.UpdateLayout();
+
+                // Nothing on the page shows the engine's Details text any more.
+                bool detailsBlock = page.GetVisualDescendants().OfType<TextBlock>()
+                    .Any(t => t.Text != null && t.Text.Contains("Address:"));
+
+                // Expand the folders down to the first table, then read the hover tip off its own row.
+                TreeView tree = page.GetLogicalDescendants().OfType<TreeView>().Single();
+                ParameterNode table = FindTableNode(viewModel.Categories);
+                TreeViewItem? row = null;
+                for (int round = 0; round < 10 && row == null; round++)
+                {
+                    foreach (TreeViewItem item in tree.GetLogicalDescendants().OfType<TreeViewItem>())
+                    {
+                        if (item.DataContext is ParameterNode node && node.Table == null &&
+                            node.Children.Any(c => ReferenceEquals(c, table) || HasTable(c)))
+                        {
+                            item.IsExpanded = true;
+                        }
+                    }
+
+                    window.UpdateLayout();
+                    row = tree.GetLogicalDescendants().OfType<TreeViewItem>()
+                        .FirstOrDefault(i => ReferenceEquals(i.DataContext, table));
+                }
+
+                Assert.NotNull(row);
+                StackPanel rowPanel = row.GetVisualDescendants().OfType<StackPanel>()
+                    .First(p => p.Children.OfType<TextBlock>().Any(t => t.Text == table.Name));
+                string? tip = ToolTip.GetTip(rowPanel) as string;
+                window.Close();
+                return (tip, table.Name, table.TooltipText, detailsBlock);
+            },
+            CancellationToken.None).GetAwaiter().GetResult();
+
+        Assert.Equal(shown.Expected, shown.Tip);
+        Assert.StartsWith(shown.Name, shown.Tip ?? "");                    // the tip is the table's own details
+        Assert.Contains("Address:", shown.Tip ?? "");
+        Assert.False(shown.DetailsBlock);
+
+        await viewModel.CheckChecksumsAsync();
+        string? reportTip = HeadlessUi.Session.Dispatch(
+            () =>
+            {
+                TunePage page = new TunePage { DataContext = viewModel };
+                Window window = new Window { Content = page, Width = 1300, Height = 900 };
+                window.Show();
+                page.KeepReport();
+                TextBlock status = page.GetVisualDescendants().OfType<TextBlock>().First(t => t.Name == "StatusText");
+                string? tip = ToolTip.GetTip(status) as string;
+                window.Close();
+                return tip;
+            },
+            CancellationToken.None).GetAwaiter().GetResult();
+        Assert.Equal(viewModel.Details + " (hover here after Save As or a checksum check to see this again)", reportTip);
+    }
+
+    [Fact]
     public async Task TheSegmentFilesWindow_ListsTheCalibrationSegments_AndThePageOffersIt()
     {
         (_, ProjectInfo project, _) = this.MakeProject();
@@ -396,6 +467,9 @@ public class TunePageTests : IDisposable
             },
             CancellationToken.None).GetAwaiter().GetResult();
     }
+
+    private static bool HasTable(ParameterNode node) =>
+        node.Table != null || node.Children.Any(HasTable);
 
     private static ParameterNode FindTableNode(System.Collections.ObjectModel.ObservableCollection<ParameterNode> nodes)
     {

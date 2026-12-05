@@ -112,3 +112,9 @@ manual section).
 - Stop after each page or meaningful change for review; do not run ahead.
 - Plain answers: what changed, what was and was not verified, and the one decision that is theirs.
 - Say plainly when something was not tested on hardware or in the real window.
+
+## 6. Uncommitted, waiting for the owner's review (2026-12-05)
+
+- Tune page: a table's details (size, axes, equation, address, storage) are the hover tip on its name in the tree; there is no details block under the table any more, so the table keeps the full height. Covered by `ATablesDetails_AreTheHoverTipOnItsNameInTheTree_NotABlockUnderTheTable`; the tip opening on a real hover was not checked in the running app.
+- After Save As or Check checksums the full report is the hover tip on the status line.
+- Still pending from before: the status line no longer repeats the project and BIN name (PcmTuner `TuneViewModel` + `ProjectOpenTests`, uncommitted in the PcmTuner repo, so the suite's submodule copy does not have it yet).

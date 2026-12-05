@@ -117,7 +117,10 @@
                     <TreeView Grid.Row="2" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedNode}">
                         <TreeView.ItemTemplate>
                             <TreeDataTemplate DataType="core:ParameterNode" ItemsSource="{Binding Children}">
-                                <StackPanel Orientation="Horizontal" Spacing="6" MinHeight="28" Background="Transparent">
+                                <!-- The table's details are this hover tip (size, axes, equation, address, storage), not a block under
+                                     the table: the table keeps the whole height of the page. -->
+                                <StackPanel Orientation="Horizontal" Spacing="6" MinHeight="28" Background="Transparent"
+                                            ToolTip.Tip="{Binding TooltipText}">
                                     <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
                                     <TextBlock Text="●" Foreground="Orange" VerticalAlignment="Center"
                                                IsVisible="{Binding HasChanges}"/>
@@ -138,7 +141,7 @@
 
             <Border Grid.Column="2" Margin="8,0,0,0" Padding="12" BorderThickness="1"
                     BorderBrush="{DynamicResource ControlElevationBorderBrush}">
-                <Grid RowDefinitions="Auto,Auto,Auto,*">
+                <Grid RowDefinitions="Auto,*">
 
                     <!-- Tables kept open: pick one to switch to it (its undo history stays with it) -->
                     <ListBox ItemsSource="{Binding OpenTabs}" SelectedItem="{Binding ActiveTab, Mode=TwoWay}"
@@ -192,28 +195,30 @@
                         </ScrollViewer>
                     </StackPanel>
 
-                    <!-- The table itself: the grid is built in the code-behind. -->
-                    <StackPanel Grid.Row="1" Spacing="6" IsVisible="{Binding Patch, Converter={x:Static ObjectConverters.IsNull}}">
+                    <!-- The table itself: the grid is built in the code-behind. The table area is star-sized, so it
+                         shrinks with the window and scrolls instead of overflowing onto the status line below. The selected table's details are the hover tip on
+                         its name in the tree. -->
+                    <Grid Grid.Row="1" RowDefinitions="Auto,Auto,*"
+                          IsVisible="{Binding Patch, Converter={x:Static ObjectConverters.IsNull}}">
                         <Grid ColumnDefinitions="*,Auto">
                             <TextBlock Text="{Binding Editor.Name}" FontSize="16" FontWeight="SemiBold"/>
                             <TextBlock x:Name="SelectionText" Grid.Column="1" VerticalAlignment="Center" FontSize="12"
                                        Opacity="0.8" Margin="12,0,0,0"
                                        ToolTip.Tip="Click a cell, drag or Shift+click for a block; click a heading for a row or column. Type to edit, Enter commits (Shift+Enter fills the block), +/- nudge, Ctrl+C/V/Z/Y"/>
                         </Grid>
-                        <TextBlock x:Name="LiveStatus" Foreground="#4FC3F7" FontSize="12"
+                        <TextBlock x:Name="LiveStatus" Grid.Row="1" Margin="0,6,0,0" Foreground="#4FC3F7" FontSize="12"
                                    IsVisible="False"/>
-                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" MaxHeight="520">
+                        <ScrollViewer Grid.Row="2" Margin="0,6,0,0"
+                                      HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                             <ContentControl x:Name="GridHost"/>
                         </ScrollViewer>
-                    </StackPanel>
-
-                    <TextBlock Grid.Row="2" Text="{Binding Details}" Opacity="0.8" Margin="0,10,0,0"
-                               VerticalAlignment="Bottom"/>
+                    </Grid>
                 </Grid>
             </Border>
         </Grid>
 
         <!-- ── Status ────────────────────────────────────────────────── -->
-        <TextBlock Grid.Row="3" Text="{Binding Status}" Opacity="0.75" Margin="0,10,0,0" TextWrapping="Wrap"/>
+        <!-- After Save As or a checksum check the status line's hover tip is the full report (see the code-behind). -->
+        <TextBlock x:Name="StatusText" Grid.Row="3" Text="{Binding Status}" Opacity="0.75" Margin="0,10,0,0" TextWrapping="Wrap"/>
     </Grid>
 </UserControl>

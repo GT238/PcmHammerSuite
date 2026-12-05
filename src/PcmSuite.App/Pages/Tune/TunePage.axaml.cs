@@ -725,10 +725,41 @@ public partial class TunePage : UserControl
             return;
         }
 
-        _ = viewModel.SaveAsAsync(System.IO.Path.Combine(folder, name));
+        _ = this.SaveAndKeepReportAsync(System.IO.Path.Combine(folder, name));
     }
 
-    private void OnCheckChecksums(object? sender, RoutedEventArgs e) => _ = this.viewModel?.CheckChecksumsAsync();
+    /// <summary>The page no longer shows the engine's Details block (a table's details are the hover tip on its name in
+    /// the tree), so the full checksum report of a save or a check is kept as the status line's hover tip.</summary>
+    private async Task SaveAndKeepReportAsync(string path)
+    {
+        if (this.viewModel == null)
+        {
+            return;
+        }
+
+        await this.viewModel.SaveAsAsync(path);
+        this.KeepReport();
+    }
+
+    private async void OnCheckChecksums(object? sender, RoutedEventArgs e)
+    {
+        if (this.viewModel == null)
+        {
+            return;
+        }
+
+        await this.viewModel.CheckChecksumsAsync();
+        this.KeepReport();
+    }
+
+    /// <summary>Keep the report the engine just put in its Details, unless a table's details replaced it already.</summary>
+    internal void KeepReport()
+    {
+        string? details = this.viewModel?.Details;
+        ToolTip.SetTip(this.StatusText, !string.IsNullOrWhiteSpace(details) && !details.Contains("Address:")
+            ? details + " (hover here after Save As or a checksum check to see this again)"
+            : null);
+    }
 
     private void OnSendToReadWrite(object? sender, RoutedEventArgs e) => this.viewModel?.RequestSendToFlash();
 
