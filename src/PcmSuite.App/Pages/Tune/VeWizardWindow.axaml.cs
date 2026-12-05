@@ -18,7 +18,7 @@ public partial class VeWizardWindow : Window
     public VeWizardWindow(VeWizardViewModel wizard, IReadOnlyList<string> logFiles)
     {
         this.wizard = wizard;
-        AvaloniaXamlLoader.Load(this);
+        this.InitializeComponent();
 
         ComboBox files = this.FindControl<ComboBox>("LogFileList")!;
         foreach (string file in logFiles)

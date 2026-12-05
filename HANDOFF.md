@@ -42,7 +42,8 @@ What follows from that:
 5. **Bump procedure:** `git -C extern/PcmTuner fetch`, `git -C extern/PcmTuner checkout <sha>`, then
    `git add extern/PcmTuner`, build, test, commit, push. `git submodule status` must show the new commit.
 
-Current: `extern/PcmTuner` at `3592bbd` (atomic Save As, segment file export/restore, and its manual section).
+Current: `extern/PcmTuner` at `0a2e62c` (atomic Save As, segment file export/restore with sidecar-first saving, and its
+manual section).
 
 ## 2. Done
 
@@ -60,6 +61,16 @@ Current: `extern/PcmTuner` at `3592bbd` (atomic Save As, segment file export/res
   (`BusLease.IsHeld`); post-write rebuild retries; CI runs the app tests.
 - Read and write: Browse to pick any `.bin`/`.phz`; the status text follows the running operation; a declined
   10-second power-on question never starts a write (tested).
+- **Segment files GUI-tested in the new app** (2026-12-05, `b855958` plus the VE fix below): all 7 P01 segments listed
+  and exported, `(2)` duplicate naming, byte-modified restore with `Undo segment swap` and `Check checksums` valid,
+  and every refusal message seen in the window (missing, unreadable or wrong-length sidecar, wrong OS, whole-image
+  entry, range mismatch, unknown segment index, does-not-fit). Save with nothing ticked and save to a read-only
+  folder also show their messages. Run against an isolated copy (`PCMSUITE_DATA`/`PCMSUITE_DOCS`); the owner's
+  project was not touched.
+- **VE wizard crash fixed:** `VeWizardWindow` called `AvaloniaXamlLoader.Load`
+  but read `x:Name` fields, which that call never populates, so opening the wizard always crashed (the owner's own
+  click found it; crash log 2026-12-05 01:50). One-line fix: `this.InitializeComponent()`. Rebuilt, GUI-verified
+  (window opens and renders; Segment files re-checked), tests 122 + 15 pass.
 - Help: manuals load when picked (the view reacts to topic changes), shown on a white page, and fill the window.
   The duplicate About button was removed.
 
@@ -87,7 +98,7 @@ Current: `extern/PcmTuner` at `3592bbd` (atomic Save As, segment file export/res
 - **Engines need the owner's OK to change** (PcmLibrary, the Tuner's engine). The app only calls them.
 - **Line endings:** `ReadWriteViewModel.cs`, `MainWindow.axaml.cs` and PCM Hammer's Flash view model are CRLF;
   `sed -i` converts them to LF. Edit with the Edit tool or a script that keeps CRLF.
-- **Tests:** `dotnet test tests/PcmSuite.App.Tests -c Debug` (121 passing), `tests/PcmSuite.Desktop.Tests` (15), the
+- **Tests:** `dotnet test tests/PcmSuite.App.Tests -c Debug` (122 passing), `tests/PcmSuite.Desktop.Tests` (15), the
   Tuner repo has 424. Avalonia headless allows one session per process; test classes touch `HeadlessUi.Session`.
   Headless tests cannot check the web view or real windows; look at those in the running app.
 - **Build and run (Release):**
