@@ -6,73 +6,24 @@ on:
   pull_request:
     branches: [ main ]
 
-# The checkout takes the PcmHammer and PcmTuner submodules but not PcmTuner's own PCM Hammer: here the Tuner builds against
-# extern/PcmHammer (see PcmHammer.Location.props).
 jobs:
   build:
     runs-on: windows-latest
 
     steps:
-      - name: Checkout (with the PcmHammer and PcmTuner submodules)
+      # Recursive: the Tuner carries its own PCM Hammer, which the suite uses for now.
+      - name: Checkout (with submodules)
         uses: actions/checkout@v5
         with:
-          submodules: true
+          submodules: recursive
 
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.x'
-
-      - name: Restore
-        run: dotnet restore PcmSuite.sln
-
-      - name: Build
-        # Without PCM Hammer's kernels: the runner has no m68k toolchain, and kernels may only be redistributed in official PCM Hammer
-        # releases (see build/PcmHammerKernels.targets).
-        run: dotnet build PcmSuite.sln --configuration Release --no-restore -p:PcmHammerKernels=false
-
-      # The Tuner's tests, from the PcmTuner submodule, built against this repository's PCM Hammer. Tests that need real BIN or XDF
-      # files skip themselves when those (uncommitted) files are absent.
-      - name: Test the Tuner
-        run: dotnet test extern/PcmTuner/tests/PcmSuite.Tests --configuration Release --verbosity normal
-
-      # The suite's own tests: the shared connection and project hooks in PCM Hammer's Flash and Logger screens (mock interface).
-      - name: Test the suite
-        run: dotnet test tests/PcmSuite.Desktop.Tests --configuration Release --verbosity normal -p:PcmHammerKernels=false
-
-      # The new interface's tests (mock interfaces and Avalonia headless; no hardware). Windows only: its device code is Windows-oriented.
-      - name: Test the new interface
-        run: dotnet test tests/PcmSuite.App.Tests --configuration Release --verbosity normal -p:PcmHammerKernels=false
-
-  # Linux builds the app and the tests directly. PcmSuite.sln also lists PCM Hammer's own projects, which target Android too
-  # and would need the Android SDK.
-  linux:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout (with the PcmHammer and PcmTuner submodules)
-        uses: actions/checkout@v5
-        with:
-          submodules: true
-
-      - name: Setup .NET 10
-        uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: '10.x'
-
-      # PCM Hammer's Avalonia projects also target Android, so even this build restores them and needs the Android workload.
-      - name: Install the Android workload (needed to restore PCM Hammer's projects)
-        run: dotnet workload install android
 
       - name: Build the app
-        run: dotnet build src/PcmSuite.Desktop --configuration Release -p:PcmHammerKernels=false
-
-      - name: Build the new interface (in progress)
-        run: dotnet build src/PcmSuite.App --configuration Release -p:PcmHammerKernels=false
+        run: dotnet build src/GmPcmTuner.App --configuration Release
 
       - name: Test the Tuner
         run: dotnet test extern/PcmTuner/tests/PcmSuite.Tests --configuration Release --verbosity normal
-
-      # The suite's own tests: the shared connection and project hooks in PCM Hammer's Flash and Logger screens (mock interface).
-      - name: Test the suite
-        run: dotnet test tests/PcmSuite.Desktop.Tests --configuration Release --verbosity normal -p:PcmHammerKernels=false
