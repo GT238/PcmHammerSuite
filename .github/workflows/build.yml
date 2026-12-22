@@ -23,7 +23,7 @@ jobs:
           dotnet-version: '10.x'
 
       - name: Build the app
-        run: dotnet build src/GmPcmTuner.App --configuration Release
+        run: dotnet build src/PcmSuite.Desktop --configuration Release
 
       - name: Test the Tuner
         run: dotnet test extern/PcmTuner/tests/PcmSuite.Tests --configuration Release --verbosity normal
