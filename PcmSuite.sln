@@ -5,7 +5,7 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GmPcmTuner.App", "src\GmPcmTuner.App\GmPcmTuner.App.csproj", "{89ECE1C8-D60C-4D5A-979C-BD427316D6B4}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PcmSuite.Desktop", "src\PcmSuite.Desktop\PcmSuite.Desktop.csproj", "{89ECE1C8-D60C-4D5A-979C-BD427316D6B4}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "extern", "extern", "{8C8C186C-83DC-ECBC-707A-D920EEBF6757}"
 EndProject
