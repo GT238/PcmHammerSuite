@@ -27,4 +27,7 @@
     <!--Condition below is needed to remove Avalonia.Diagnostics package from build output in Release configuration.-->
     <PackageReference Condition="'$(Configuration)' == 'Debug'" Include="Avalonia.Diagnostics" Version="12.1.1" />
   </ItemGroup>
+
+  <!-- Version and git commits stamped into the build (shown on the About box and in crash logs). -->
+  <Import Project="..\..\build\BuildInfo.targets" />
 </Project>
