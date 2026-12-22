@@ -1,4 +1,5 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A thin host: every screen lives in PcmTuner's Tuner UI library (extern/PcmTuner/src/PcmSuite.Tuner.UI). -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -11,17 +12,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- PcmTuner's engine, referenced in place (nothing is copied into this project). -->
-    <ProjectReference Include="..\..\extern\PcmTuner\src\PcmSuite.Tuning.Core\PcmSuite.Tuning.Core.csproj" />
-    <ProjectReference Include="..\..\extern\PcmTuner\src\PcmSuite.Tuning\PcmSuite.Tuning.csproj" />
-    <!-- The logger pages (Live): connect, gauges, strip charts, recording, trouble codes. -->
-    <ProjectReference Include="..\..\extern\PcmTuner\src\PcmSuite.Tuning.Logger\PcmSuite.Tuning.Logger.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <AvaloniaResource Include="Assets\**" />
-    <!-- The signature libraries PcmTuner ships, used to find a BIN's tables with no XDF. -->
-    <Content Include="..\..\extern\PcmTuner\src\PcmSuite.Tuning.Views\Data\Signatures\*" Link="Data\Signatures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The library brings the Tuner engine and the logger with it. -->
+    <ProjectReference Include="..\..\extern\PcmTuner\src\PcmSuite.Tuner.UI\PcmSuite.Tuner.UI.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -29,9 +21,7 @@
     <PackageReference Include="Avalonia.Desktop" Version="12.1.1" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.1" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.1" />
-    <PackageReference Include="Avalonia.Controls.DataGrid" Version="12.1.1" />
     <PackageReference Include="FluentAvaloniaUI" Version="3.1.0" />
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <!--Condition below is needed to remove Avalonia.Diagnostics package from build output in Release configuration.-->
     <PackageReference Condition="'$(Configuration)' == 'Debug'" Include="Avalonia.Diagnostics" Version="12.1.1" />
   </ItemGroup>

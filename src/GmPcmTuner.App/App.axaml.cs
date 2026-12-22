@@ -1,8 +1,9 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using GmPcmTuner.App.ViewModels;
-using GmPcmTuner.App.Views;
+using PcmSuite.Tuner.UI.Services;
+using PcmSuite.Tuner.UI.ViewModels;
+using PcmSuite.Tuner.UI.Views;
 
 namespace GmPcmTuner.App;
 
@@ -15,7 +16,12 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        GmPcmTuner.App.Services.ThemeSettings.Apply(GmPcmTuner.App.Services.ThemeSettings.Load());
+        // Keep this app's own data where it has always been.
+        TunerPaths.DataFolderOverride = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GmPcmTuner");
+        TunerPaths.LiveLogsFolderOverride = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "GmPcmTuner", "Live logs");
+        ThemeSettings.Apply(ThemeSettings.Load());
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.MainWindow = new MainWindow

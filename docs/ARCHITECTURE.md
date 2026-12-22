@@ -11,7 +11,7 @@ Three modules, each an **engine** (no UI) plus a **UI library** (Avalonia views 
 |---|---|---|---|
 | Flash (PCM Hammer) | `PcmLibrary` | `PCMHammerAvalonia` | PcmHammer |
 | Logger (PCM Logger) | `PcmLibrary/Logging` | `PCMLoggerAvalonia` (desktop and mobile views) | PcmLogger |
-| Tuner (PCM Tuner) | `PcmSuite.Tuning.Core`, `PcmSuite.Tuning` | the Tuner screens (today in `src/GmPcmTuner.App`) | PcmTuner |
+| Tuner (PCM Tuner) | `PcmSuite.Tuning.Core`, `PcmSuite.Tuning` | the Tuner screens (`PcmSuite.Tuner.UI`, shared with the standalone PcmTuner) | PcmTuner |
 
 A standalone app is a thin host around its UI library. **PcmSuite** is a bigger host around all three. There is one set of screens,
 used by both. Mobile layouts are alternative views over the same view models; a host chooses which set to load.
