@@ -3,7 +3,7 @@
 The GM PCM tuning suite, rebuilt around three modules: **Flash** (PCM Hammer), **Logger** (PCM Logger) and **Tuner** (PCM Tuner).
 The rules for how they fit together are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Nothing here is released yet.
 
-This repository holds the suite's interface, `src/GmPcmTuner.App` ("PcmHammer Tuner" in the window title, built on Avalonia 12 and .NET 10).
+This repository holds the suite host, `src/GmPcmTuner.App`, a thin wrapper around the Tuner screens in `extern/PcmTuner` (`PcmSuite.Tuner.UI`) ("PcmHammer Tuner" in the window title, built on Avalonia 12 and .NET 10).
 It is the Tuner side so far: open a BIN with its XDF, edit tables, compare, patch, save with the checksums corrected, projects with a change log,
 and the Live tab (PCM Hammer's logger) from PcmTuner. Flash is not part of it yet.
 
