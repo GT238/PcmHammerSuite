@@ -16,7 +16,7 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        PcmSuite.Tuner.UI.Services.AppIdentity.Name = "PcmSuite";
+        PcmSuite.Base.UI.Services.AppIdentity.Name = "PcmSuite";
         // Data folders are PcmSuite's own; the first run copies over what the earlier GmPcmTuner build kept.
         string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         string docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
