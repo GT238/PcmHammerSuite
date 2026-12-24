@@ -27,9 +27,13 @@ public partial class App : Application
         PcmSuite.Base.UI.Services.ThemeSettings.Apply(PcmSuite.Base.UI.Services.ThemeSettings.Load());
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            // The flasher joins the Tuner and the Logger: its menu goes in the menu bar and its page shows in the work area. It and the Logger take the adapter in turns.
+            var flasher = new PcmSuite.Hammer.UI.Services.HammerHost(() => desktop.MainWindow);
+            PcmSuite.Base.UI.Services.ModulePages.Add(flasher);
             var vm = new MainWindowViewModel();
             var window = new MainWindow { DataContext = vm };
             desktop.MainWindow = window;
+            window.Closed += (_, _) => _ = flasher.ShutdownAsync();   // save the flasher's logs if asked, and let go of the adapter
             // A BIN given on the command line (or by double-clicking it) opens once the window is up.
             string? file = desktop.Args?.FirstOrDefault(a => !a.StartsWith('-'));
             if (file is not null)

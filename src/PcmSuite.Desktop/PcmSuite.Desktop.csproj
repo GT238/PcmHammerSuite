@@ -16,6 +16,8 @@
   <ItemGroup>
     <!-- The library brings the Tuner engine and the logger with it. -->
     <ProjectReference Include="..\..\extern\PcmTuner\src\PcmSuite.Tuner.UI\PcmSuite.Tuner.UI.csproj" />
+    <!-- The flasher's screens (PCM Hammer's flasher underneath). Windows only for now, like the device layer. -->
+    <ProjectReference Include="..\..\extern\PcmTuner\src\PcmSuite.Hammer.UI\PcmSuite.Hammer.UI.csproj" />
   </ItemGroup>
 
   <ItemGroup>
