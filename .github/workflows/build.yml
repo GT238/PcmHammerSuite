@@ -22,6 +22,10 @@ jobs:
         with:
           dotnet-version: '10.x'
 
+      # The flasher's screens sit on PCM Hammer's flasher project, which also targets Android and needs this workload to restore.
+      - name: Install the Android workload
+        run: dotnet workload install android
+
       - name: Build the app
         run: dotnet build src/PcmSuite.Desktop --configuration Release
 
