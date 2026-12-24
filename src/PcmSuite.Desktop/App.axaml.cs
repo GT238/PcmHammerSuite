@@ -24,7 +24,7 @@ public partial class App : Application
         TunerPaths.LiveLogsFolderOverride = Path.Combine(docs, "PcmSuite", "Live logs");
         CopyEarlierData(Path.Combine(appData, "GmPcmTuner"), TunerPaths.DataFolderOverride);
         CopyEarlierData(Path.Combine(docs, "GmPcmTuner", "Live logs"), TunerPaths.LiveLogsFolderOverride);
-        ThemeSettings.Apply(ThemeSettings.Load());
+        PcmSuite.Base.UI.Services.ThemeSettings.Apply(PcmSuite.Base.UI.Services.ThemeSettings.Load());
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var vm = new MainWindowViewModel();
